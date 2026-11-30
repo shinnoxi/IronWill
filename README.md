@@ -6,7 +6,8 @@ An Android workout tracker and progress analytics app built with Kotlin and Jetp
 - **Authentication:** Sign in or sign up using Email/Password or Google Sign-In.
 - **Workout Logging:** Fast set logging (weight and reps) with a built-in rest timer and a "Previous" column showing last session's performance.
 - **Exercise Library:** Searchable exercise list filterable by muscle group, displaying your best performance for each lift.
-- **Exercise Detail:** Progress chart, session history, and next PR prediction based on the Epley formula: `1RM = Weight * (1 + Reps / 30)`.
+- **Exercise Detail:** Progress chart, session history, and next PR prediction based on the Epley formula:
+-  `1RM = Weight * (1 + Reps / 30)`.
 - **Stats Dashboard:** Weekly training volume chart with week-over-week percentage change and muscle group progress tracking.
 - **Account & Settings:** Configurable weight units (KG / LBS), default rest timer duration, and notifications.
 
