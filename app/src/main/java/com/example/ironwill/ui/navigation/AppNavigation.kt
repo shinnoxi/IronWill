@@ -29,6 +29,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ironwill.ui.auth.LoginScreen
 import com.example.ironwill.ui.auth.SignUpScreen
+import com.example.ironwill.ui.home.HomeScreen
 
 object Routes {
     const val LOGIN = "login"
@@ -131,10 +132,11 @@ fun AppNavigation() {
                     }
                 )
             }
-
             composable(Routes.HOME) {
-                PlaceholderScreen(title = "Home Screen")
+                HomeScreen()   // بدل PlaceholderScreen(title = "Home Screen")
             }
+
+
 
             composable(Routes.LIBRARY) {
                 PlaceholderScreen(title = "Library Screen")
