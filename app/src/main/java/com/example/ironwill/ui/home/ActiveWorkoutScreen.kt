@@ -17,7 +17,8 @@ data class WorkoutSession(
     val durationMin: Int,
     val exercises: List<ExerciseEntry>,
     val customHighlightText: String? = null,
-    val rpeText: String? = null
+    val rpeText: String? = null,
+    val createdAt: Long = System.currentTimeMillis()
 ) {
     val totalVolumeKg: Int
         get() = exercises.sumOf { (it.weightKg * it.reps).toDouble() }.toInt()

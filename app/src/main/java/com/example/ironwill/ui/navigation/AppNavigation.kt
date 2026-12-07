@@ -30,6 +30,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.ironwill.ui.auth.LoginScreen
 import com.example.ironwill.ui.auth.SignUpScreen
 import com.example.ironwill.ui.home.HomeScreen
+import com.example.ironwill.ui.stats.StatsScreen
 
 object Routes {
     const val LOGIN = "login"
@@ -143,7 +144,7 @@ fun AppNavigation() {
             }
 
             composable(Routes.STATS) {
-                PlaceholderScreen(title = "Stats Screen")
+                StatsScreen()
             }
 
             composable(Routes.ACCOUNT) {

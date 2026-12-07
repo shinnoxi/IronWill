@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import com.example.ironwill.data.WorkoutRepository
 
 class HomeViewModel : ViewModel() {
 
@@ -113,6 +114,7 @@ class HomeViewModel : ViewModel() {
         )
 
         recentWorkouts.add(0, newSession)
+        WorkoutRepository.add(newSession)
 
         workoutsCompletedThisWeek += 1
         if (!hasWorkedOutToday) {
