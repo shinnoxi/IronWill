@@ -30,6 +30,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.ironwill.ui.auth.LoginScreen
 import com.example.ironwill.ui.auth.SignUpScreen
 import com.example.ironwill.ui.home.HomeScreen
+import com.example.ironwill.ui.home.WorkoutScreen
 import com.example.ironwill.ui.stats.StatsScreen
 
 object Routes {
@@ -39,6 +40,7 @@ object Routes {
     const val LIBRARY = "library"
     const val STATS = "stats"
     const val ACCOUNT = "account"
+    const val WORKOUT = "workout"
 }
 
 private data class BottomNavItem(
@@ -60,7 +62,7 @@ fun AppNavigation() {
         BottomNavItem(Routes.ACCOUNT, "Account", Icons.Default.Person)
     )
 
-    val showBottomBar = currentRoute in bottomNavItems.map { it.route }
+    val showBottomBar = currentRoute !in listOf(Routes.LOGIN, Routes.SIGN_UP)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -134,10 +136,23 @@ fun AppNavigation() {
                 )
             }
             composable(Routes.HOME) {
-                HomeScreen()   // بدل PlaceholderScreen(title = "Home Screen")
+                HomeScreen(
+                    onStartWorkout = {
+                        navController.navigate(Routes.WORKOUT)
+                    }
+                )
             }
 
-
+            composable(Routes.WORKOUT) {
+                WorkoutScreen(
+                    onFinish = {
+                        navController.popBackStack()
+                    },
+                    onDiscard = {
+                        navController.popBackStack()
+                    }
+                )
+            }
 
             composable(Routes.LIBRARY) {
                 PlaceholderScreen(title = "Library Screen")

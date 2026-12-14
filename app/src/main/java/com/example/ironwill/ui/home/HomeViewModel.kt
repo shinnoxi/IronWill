@@ -6,19 +6,31 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import com.example.ironwill.data.WorkoutDateUtils
 import com.example.ironwill.data.WorkoutRepository
+import kotlinx.coroutines.flow.StateFlow
 
 class HomeViewModel : ViewModel() {
 
-    // بيبدأ بقيم صفرية تماماً لأي مستخدم جديد بدون أي سجل سابق
     var userName by mutableStateOf("Athlete")
     var weekOfBlock by mutableIntStateOf(1)
-    var workoutsCompletedThisWeek by mutableIntStateOf(0)
     var weeklyWorkoutGoal by mutableIntStateOf(5)
-    var activeStreakDays by mutableIntStateOf(0)
-    var hasWorkedOutToday by mutableStateOf(false)
 
-    // روتينات جاهزة كاقتراحات يقدر يبدأ بيها أو يدوس Start Empty Workout
+    // Observe sessions from Room repository
+    val recentWorkouts: StateFlow<List<WorkoutSession>> = WorkoutRepository.sessions
+
+    val workoutsCompletedThisWeek: Int
+        get() = WorkoutDateUtils.calculateWeeklyWorkouts(recentWorkouts.value)
+
+    val activeStreakDays: Int
+        get() = WorkoutDateUtils.calculateStreak(recentWorkouts.value)
+
+    val totalVolumeKg: Int
+        get() = recentWorkouts.value.sumOf { it.totalVolumeKg }
+
+    val dynamicGreeting: String
+        get() = "${WorkoutDateUtils.getDynamicGreeting()}, $userName"
+
     val savedRoutines = mutableStateListOf(
         SavedRoutine(
             id = "push",
@@ -55,75 +67,18 @@ class HomeViewModel : ViewModel() {
         )
     )
 
-    // قائمة التمارين السابقة فاضية تماماً في البداية
-    val recentWorkouts = mutableStateListOf<WorkoutSession>()
-
-    // إجمالي الأوزان بيبدأ من 0 تلقائياً ويزيد مع كل تمرين
-    val totalVolumeKg: Int
-        get() = recentWorkouts.sumOf { it.totalVolumeKg }
-
-    var isWorkoutDialogOpen by mutableStateOf(false)
-    var activeWorkoutTitle by mutableStateOf("Push Hypertrophy")
-    var activeWorkoutDuration by mutableStateOf("45")
-    val activeExercises = mutableStateListOf<ExerciseEntry>()
-
-    fun startEmptyWorkout() {
-        activeWorkoutTitle = "Custom Workout"
-        activeWorkoutDuration = "45"
-        activeExercises.clear()
-        isWorkoutDialogOpen = true
+    init {
+        WorkoutRepository.seedDemo()
     }
 
-    fun startFromRoutine(routine: SavedRoutine) {
-        activeWorkoutTitle = "${routine.title} Day"
-        activeWorkoutDuration = "50"
-        activeExercises.clear()
-        activeExercises.addAll(routine.defaultExercises.map {
-            it.copy(id = System.nanoTime())
-        })
-        isWorkoutDialogOpen = true
+    fun startEmptyWorkout(onStart: () -> Unit) {
+        ActiveWorkoutManager.startWorkout("Custom Workout")
+        onStart()
     }
 
-    fun addExerciseToActiveSession(name: String, weight: Float, reps: Int, isPr: Boolean) {
-        if (name.isBlank() || weight <= 0f || reps <= 0) return
-        activeExercises.add(
-            ExerciseEntry(
-                id = System.nanoTime(),
-                name = name.trim(),
-                weightKg = weight,
-                reps = reps,
-                isPr = isPr
-            )
-        )
-    }
-
-    fun removeExerciseFromActiveSession(exerciseId: Long) {
-        activeExercises.removeAll { it.id == exerciseId }
-    }
-
-    fun finishAndSaveWorkout() {
-        if (activeExercises.isEmpty()) return
-
-        val duration = activeWorkoutDuration.toIntOrNull()?.coerceAtLeast(1) ?: 45
-        val newSession = WorkoutSession(
-            id = System.currentTimeMillis(),
-            title = activeWorkoutTitle.ifBlank { "Workout Session" },
-            timeAgo = "Just now",
-            durationMin = duration,
-            exercises = activeExercises.toList()
-        )
-
-        recentWorkouts.add(0, newSession)
-        WorkoutRepository.add(newSession)
-
-        workoutsCompletedThisWeek += 1
-        if (!hasWorkedOutToday) {
-            activeStreakDays += 1
-            hasWorkedOutToday = true
-        }
-
-        isWorkoutDialogOpen = false
-        activeExercises.clear()
+    fun startFromRoutine(routine: SavedRoutine, onStart: () -> Unit) {
+        ActiveWorkoutManager.startWorkout("${routine.title} Day", routine.defaultExercises)
+        onStart()
     }
 
     fun updateWeeklyGoal(newGoal: Int) {
