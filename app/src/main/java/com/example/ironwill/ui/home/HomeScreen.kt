@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Person
@@ -29,39 +28,46 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ironwill.ui.theme.PrimaryBlue
+import com.example.ironwill.ui.theme.SurfaceContainer
+import com.example.ironwill.ui.theme.SurfaceContainerHigh
+import com.example.ironwill.ui.theme.SurfaceContainerHighest
+import com.example.ironwill.ui.theme.SurfaceFloor
+import com.example.ironwill.ui.theme.TertiaryGreen
+import com.example.ironwill.ui.theme.TextPrimary
+import com.example.ironwill.ui.theme.TextSecondary
 import java.text.NumberFormat
 import java.util.Locale
 
-// ألوان مطابقة تماماً للصورة
-private val BgDark = Color(0xFF111214)
-private val CardDark = Color(0xFF1C1E22)
-private val CardInnerDark = Color(0xFF141518)
-private val BorderSubtle = Color(0xFF2A2D34)
-private val PrimaryBlue = Color(0xFF4F6DF5)
-private val AccentGreen = Color(0xFF22C55E)
-private val PrBadgeBg = Color(0xFF143524)
-private val TextPrimary = Color(0xFFF3F4F6)
-private val TextSecondary = Color(0xFF9CA3AF)
+private val CardDark = SurfaceContainerHigh
+private val CardInnerDark = SurfaceContainer
+private val BorderSubtle = SurfaceContainerHighest
+private val AccentGreen = TertiaryGreen
+private val PrBadgeBg = SurfaceContainerHigh
 
 @Composable
 fun HomeScreen(
     onProfileClick: () -> Unit = {},
+    onStartWorkout: () -> Unit = {},
     viewModel: HomeViewModel = viewModel()
 ) {
     var showAllWorkouts by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
 
+    val recentWorkouts by viewModel.recentWorkouts.collectAsState()
     val displayedWorkouts = if (showAllWorkouts) {
-        viewModel.recentWorkouts
+        recentWorkouts
     } else {
-        viewModel.recentWorkouts.take(3)
+        recentWorkouts.take(3)
     }
+
+    val isWorkoutActive by ActiveWorkoutManager.isActive.collectAsState()
+    val activeWorkoutTitle by ActiveWorkoutManager.workoutTitle.collectAsState()
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = BgDark
+        color = MaterialTheme.colorScheme.background
     ) {
         LazyColumn(
             modifier = Modifier
@@ -70,6 +76,49 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp)
         ) {
+            // 0. Resume Workout Banner if active
+            if (isWorkoutActive) {
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onStartWorkout() },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = TertiaryGreen.copy(alpha = 0.15f)),
+                        border = BorderStroke(1.dp, TertiaryGreen)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(TertiaryGreen)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(text = "Workout in Progress", color = TertiaryGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(text = activeWorkoutTitle, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Button(
+                                onClick = { onStartWorkout() },
+                                colors = ButtonDefaults.buttonColors(containerColor = TertiaryGreen),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Resume", color = SurfaceFloor, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
             // 1. Top Bar (Home + Profile Icon)
             item {
                 Row(
@@ -110,7 +159,7 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Good evening, ${viewModel.userName}",
+                            text = viewModel.dynamicGreeting,
                             color = TextPrimary,
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold
@@ -182,7 +231,9 @@ fun HomeScreen(
                         }
 
                         Button(
-                            onClick = { viewModel.startEmptyWorkout() },
+                            onClick = {
+                                viewModel.startEmptyWorkout { onStartWorkout() }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp),
@@ -229,7 +280,9 @@ fun HomeScreen(
                             items(viewModel.savedRoutines) { routine ->
                                 RoutineMiniCard(
                                     routine = routine,
-                                    onClick = { viewModel.startFromRoutine(routine) }
+                                    onClick = {
+                                        viewModel.startFromRoutine(routine) { onStartWorkout() }
+                                    }
                                 )
                             }
                         }
@@ -243,7 +296,6 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Workouts Card (اضغطي عليه لتعديل الهدف الأسبوعي)
                     StatCard(
                         modifier = Modifier
                             .weight(1f)
@@ -254,7 +306,6 @@ fun HomeScreen(
                         footer = "this week"
                     )
 
-                    // Volume Card
                     StatCard(
                         modifier = Modifier.weight(1f),
                         title = "Volume",
@@ -263,7 +314,6 @@ fun HomeScreen(
                         footer = "kg lifted"
                     )
 
-                    // Streak Card
                     StatCard(
                         modifier = Modifier.weight(1f),
                         title = "Streak",
@@ -309,11 +359,6 @@ fun HomeScreen(
             items(displayedWorkouts, key = { it.id }) { session ->
                 RecentWorkoutCard(session = session)
             }
-        }
-
-        // نافذة إضافة تمرينة جديدة وتسجيل التمارين والعدات
-        if (viewModel.isWorkoutDialogOpen) {
-            ActiveWorkoutDialog(viewModel = viewModel)
         }
 
         // نافذة تعديل هدف التمارين الأسبوعي
@@ -478,7 +523,6 @@ private fun RecentWorkoutCard(session: WorkoutSession) {
                 }
             }
 
-            // الشريط الداخلي لأهم تمرينة أو PR
             val topEx = session.highlightExercise
             if (session.customHighlightText != null) {
                 Row(
@@ -550,194 +594,6 @@ private fun RecentWorkoutCard(session: WorkoutSession) {
                             color = TextPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ActiveWorkoutDialog(viewModel: HomeViewModel) {
-    var exerciseName by remember { mutableStateOf("") }
-    var weightText by remember { mutableStateOf("") }
-    var repsText by remember { mutableStateOf("") }
-    var isPr by remember { mutableStateOf(false) }
-
-    Dialog(onDismissRequest = { viewModel.isWorkoutDialogOpen = false }) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 600.dp),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = CardDark),
-            border = BorderStroke(1.dp, BorderSubtle)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Log Workout Session",
-                    color = TextPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                // اسم التمرينة والمدة
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = viewModel.activeWorkoutTitle,
-                        onValueChange = { viewModel.activeWorkoutTitle = it },
-                        label = { Text("Workout Name", fontSize = 12.sp) },
-                        singleLine = true,
-                        modifier = Modifier.weight(2f),
-                        colors = darkTextFieldColors()
-                    )
-                    OutlinedTextField(
-                        value = viewModel.activeWorkoutDuration,
-                        onValueChange = { viewModel.activeWorkoutDuration = it },
-                        label = { Text("Min", fontSize = 12.sp) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                        colors = darkTextFieldColors()
-                    )
-                }
-
-                HorizontalDivider(color = BorderSubtle)
-
-                // إضافة تمرين جديد (اسم + وزن + عدات)
-                Text(
-                    text = "Add Exercise",
-                    color = TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                OutlinedTextField(
-                    value = exerciseName,
-                    onValueChange = { exerciseName = it },
-                    placeholder = { Text("e.g. Bench Press", color = TextSecondary) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = darkTextFieldColors()
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = weightText,
-                        onValueChange = { weightText = it },
-                        placeholder = { Text("kg", color = TextSecondary) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f),
-                        colors = darkTextFieldColors()
-                    )
-                    OutlinedTextField(
-                        value = repsText,
-                        onValueChange = { repsText = it },
-                        placeholder = { Text("Reps", color = TextSecondary) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                        colors = darkTextFieldColors()
-                    )
-                    FilterChip(
-                        selected = isPr,
-                        onClick = { isPr = !isPr },
-                        label = { Text("PR", fontSize = 12.sp) }
-                    )
-                    IconButton(
-                        onClick = {
-                            val w = weightText.toFloatOrNull() ?: 0f
-                            val r = repsText.toIntOrNull() ?: 0
-                            if (exerciseName.isNotBlank() && w > 0f && r > 0) {
-                                viewModel.addExerciseToActiveSession(exerciseName, w, r, isPr)
-                                exerciseName = ""
-                                weightText = ""
-                                repsText = ""
-                                isPr = false
-                            }
-                        },
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(PrimaryBlue)
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = "Add", tint = Color.White)
-                    }
-                }
-
-                // قائمة التمارين المضافة في الجلسة الحالية
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 180.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(viewModel.activeExercises, key = { it.id }) { item ->
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = CardInnerDark
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(
-                                        text = item.name + if (item.isPr) " (PR)" else "",
-                                        color = if (item.isPr) AccentGreen else TextPrimary,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = "${item.weightKg} kg × ${item.reps} reps",
-                                        color = TextSecondary,
-                                        fontSize = 12.sp
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { viewModel.removeExerciseFromActiveSession(item.id) },
-                                    modifier = Modifier.size(28.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Delete,
-                                        contentDescription = "Delete",
-                                        tint = TextSecondary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // أزرار الإلغاء أو الحفظ وإنهاء التمرين
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = { viewModel.isWorkoutDialogOpen = false }) {
-                        Text("Cancel", color = TextSecondary)
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = { viewModel.finishAndSaveWorkout() },
-                        enabled = viewModel.activeExercises.isNotEmpty(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentGreen)
-                    ) {
-                        Text(
-                            text = "Finish Workout",
-                            color = Color.Black,
-                            fontWeight = FontWeight.Bold
                         )
                     }
                 }

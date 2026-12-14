@@ -10,6 +10,7 @@ import com.example.ironwill.ui.theme.IronWillTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.ironwill.data.WorkoutRepository.init(applicationContext)
         enableEdgeToEdge()
         setContent {
             IronWillTheme {
