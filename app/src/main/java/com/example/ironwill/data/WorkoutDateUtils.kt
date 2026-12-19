@@ -1,6 +1,6 @@
 package com.example.ironwill.data
 
-import com.example.ironwill.ui.home.WorkoutSession
+import com.example.ironwill.domain.model.WorkoutSession
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -38,7 +38,7 @@ object WorkoutDateUtils {
         val sunday = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
 
         return sessions.count { session ->
-            val sessionDate = Instant.ofEpochMilli(session.createdAt)
+            val sessionDate = Instant.ofEpochMilli(session.startedAt)
                 .atZone(ZoneId.systemDefault())
                 .toLocalDate()
             sessionDate in monday..sunday
@@ -48,7 +48,7 @@ object WorkoutDateUtils {
     fun calculateStreak(sessions: List<WorkoutSession>): Int {
         if (sessions.isEmpty()) return 0
         val workoutDates = sessions.map {
-            Instant.ofEpochMilli(it.createdAt)
+            Instant.ofEpochMilli(it.startedAt)
                 .atZone(ZoneId.systemDefault())
                 .toLocalDate()
         }.distinct().sortedDescending()

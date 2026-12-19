@@ -33,25 +33,30 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.example.ironwill.IronWillApplication
 import com.example.ironwill.R
-import com.example.ironwill.data.WorkoutDateUtils
 import com.example.ironwill.data.WorkoutNotificationManager
-import com.example.ironwill.data.WorkoutRepository
+import com.example.ironwill.domain.model.WorkoutSession
+import com.example.ironwill.domain.model.WorkoutSet
+import com.example.ironwill.domain.repository.WorkoutRepository
 import com.example.ironwill.ui.components.AppCard
 import com.example.ironwill.ui.components.AppTextField
 import com.example.ironwill.ui.components.PrimaryButton
 import com.example.ironwill.ui.theme.Dimens
 import com.example.ironwill.ui.theme.IronWillTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutScreen(
     onFinish: () -> Unit,
-    onDiscard: () -> Unit
+    onDiscard: () -> Unit,
+    workoutRepository: WorkoutRepository = (LocalContext.current.applicationContext as IronWillApplication).container.workoutRepository
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var pendingPhotoUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val photoSavedMsg = stringResource(R.string.workout_photo_saved)
 
@@ -169,30 +174,34 @@ fun WorkoutScreen(
                     Button(
                         onClick = {
                             if (exercises.isNotEmpty()) {
-                                val durationMin = (elapsedSeconds / 60).coerceAtLeast(1)
-                                val currentTime = System.currentTimeMillis()
-                                val session = WorkoutSession(
-                                    id = currentTime,
-                                    title = title,
-                                    timeAgo = WorkoutDateUtils.formatTimeAgo(currentTime),
-                                    durationMin = durationMin,
-                                    exercises = exercises.flatMap { ex ->
-                                        ex.sets.map { set ->
-                                            ExerciseEntry(
-                                                id = set.id,
-                                                name = ex.name,
-                                                weightKg = set.weightKg.toFloatOrNull() ?: 0f,
-                                                reps = set.reps.toIntOrNull() ?: 0,
-                                                isPr = false
-                                            )
+                                scope.launch {
+                                    val durationMin = (elapsedSeconds / 60).coerceAtLeast(1)
+                                    val currentTime = System.currentTimeMillis()
+                                    val session = WorkoutSession(
+                                        id = java.util.UUID.randomUUID().toString(),
+                                        title = title,
+                                        startedAt = currentTime,
+                                        durationMin = durationMin,
+                                        sets = exercises.flatMap { ex ->
+                                            ex.sets.map { set ->
+                                                WorkoutSet(
+                                                    id = java.util.UUID.randomUUID().toString(),
+                                                    exerciseId = null,
+                                                    exerciseName = ex.name,
+                                                    setNumber = set.setNumber,
+                                                    weightKg = set.weightKg.toFloatOrNull() ?: 0f,
+                                                    reps = set.reps.toIntOrNull() ?: 0,
+                                                    isPr = false,
+                                                    createdAt = currentTime
+                                                )
+                                            }
                                         }
-                                    },
-                                    createdAt = currentTime
-                                )
-                                WorkoutRepository.add(session)
-                                ActiveWorkoutManager.clear()
-                                WorkoutNotificationManager.cancelNotification(context)
-                                onFinish()
+                                    )
+                                    workoutRepository.insertSession(session)
+                                    ActiveWorkoutManager.clear()
+                                    WorkoutNotificationManager.cancelNotification(context)
+                                    onFinish()
+                                }
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
@@ -611,13 +620,5 @@ private fun SetRow(exerciseId: Long, set: ActiveSet) {
                 modifier = Modifier.size(Dimens.iconSizeSmall)
             )
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun WorkoutScreenPreview() {
-    IronWillTheme {
-        WorkoutScreen(onFinish = {}, onDiscard = {})
     }
 }

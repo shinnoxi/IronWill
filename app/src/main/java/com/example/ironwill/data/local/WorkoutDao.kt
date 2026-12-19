@@ -1,27 +1,42 @@
 package com.example.ironwill.data.local
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Relation
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
+
+data class WorkoutSessionWithSets(
+    @Embedded val session: WorkoutSessionEntity,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "sessionId"
+    )
+    val sets: List<WorkoutSetEntity>
+)
 
 @Dao
 interface WorkoutDao {
     @Transaction
-    @Query("SELECT * FROM workouts ORDER BY createdAt DESC")
-    fun getAllWorkouts(): Flow<List<WorkoutWithExercises>>
+    @Query("SELECT * FROM workout_sessions ORDER BY startedAt DESC")
+    fun observeAllSessions(): Flow<List<WorkoutSessionWithSets>>
+
+    @Transaction
+    @Query("SELECT * FROM workout_sessions WHERE id = :id")
+    suspend fun getSessionById(id: String): WorkoutSessionWithSets?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertWorkout(workout: WorkoutEntity)
+    suspend fun insertSession(session: WorkoutSessionEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertExercises(exercises: List<WorkoutExerciseEntity>)
+    suspend fun insertSets(sets: List<WorkoutSetEntity>)
 
-    @Query("DELETE FROM workouts WHERE id = :workoutId")
-    suspend fun deleteWorkout(workoutId: Long)
+    @Query("DELETE FROM workout_sessions WHERE id = :id")
+    suspend fun deleteSession(id: String)
 
-    @Query("DELETE FROM workouts")
-    suspend fun deleteAllWorkouts()
+    @Query("DELETE FROM workout_sessions")
+    suspend fun deleteAllSessions()
 }

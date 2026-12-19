@@ -7,13 +7,19 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
 @Database(
-    entities = [ExerciseEntity::class, ExerciseMuscleEntity::class],
-    version = 1,
+    entities = [
+        ExerciseEntity::class,
+        ExerciseMuscleEntity::class,
+        WorkoutSessionEntity::class,
+        WorkoutSetEntity::class
+    ],
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(ExerciseConverters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun exerciseDao(): ExerciseDao
+    abstract fun workoutDao(): WorkoutDao
 
     companion object {
         @Volatile
@@ -25,7 +31,9 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "ironwill_app_database"
-                ).build()
+                )
+                .fallbackToDestructiveMigration(true)
+                .build()
                 INSTANCE = instance
                 instance
             }

@@ -1,0 +1,14 @@
+package com.example.ironwill.data.local
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "workout_sessions")
+data class WorkoutSessionEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val startedAt: Long,
+    val durationMin: Int,
+    val customHighlightText: String? = null,
+    val rpeText: String? = null
+)

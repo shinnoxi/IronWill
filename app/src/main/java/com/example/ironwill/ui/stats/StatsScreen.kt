@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -32,15 +33,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ironwill.IronWillApplication
 import com.example.ironwill.R
-import com.example.ironwill.data.WorkoutRepository
+import com.example.ironwill.domain.model.WorkoutSession
+import com.example.ironwill.domain.repository.WorkoutRepository
 import com.example.ironwill.ui.components.AppCard
 import com.example.ironwill.ui.components.ScreenHeader
 import com.example.ironwill.ui.components.SegmentedControl
-import com.example.ironwill.ui.home.ExerciseEntry
-import com.example.ironwill.ui.home.WorkoutSession
 import com.example.ironwill.ui.theme.Dimens
 import com.example.ironwill.ui.theme.IronWillTheme
 import kotlinx.coroutines.flow.*
@@ -55,13 +57,10 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/* ───────────────────────── 1) Adapter ───────────────────────── */
-
-private fun ExerciseEntry.volumeKg(): Double = (weightKg * reps).toDouble()
-private fun ExerciseEntry.muscle(): String = MuscleMapper.forExercise(name)
+private fun com.example.ironwill.domain.model.WorkoutSet.volumeKg(): Double = (weightKg * reps).toDouble()
 private fun WorkoutSession.day(): LocalDate =
-    Instant.ofEpochMilli(createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
-private fun WorkoutSession.totalVolume(): Double = exercises.sumOf { it.volumeKg() }
+    Instant.ofEpochMilli(startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
+private fun WorkoutSession.totalVolume(): Double = sets.sumOf { it.volumeKg() }
 
 object MuscleMapper {
     private val rules: List<Pair<String, List<String>>> = listOf(
@@ -77,8 +76,6 @@ object MuscleMapper {
         return rules.firstOrNull { (_, keys) -> keys.any { n.contains(it) } }?.first ?: "Other"
     }
 }
-
-/* ───────────────────────── 2) Models ───────────────────────── */
 
 enum class StatsRange(val days: Int, val prevLabelRes: Int) {
     WEEK(7, R.string.range_week),
@@ -102,8 +99,6 @@ data class StatsUiState(
     val chart: ChartData = ChartData(emptyList(), emptyList(), null),
     val muscles: List<MuscleStat> = emptyList()
 )
-
-/* ───────────────────────── 3) Calculations ───────────────────────── */
 
 object StatsCalculator {
 
@@ -160,7 +155,7 @@ object StatsCalculator {
 
     private fun buildMuscles(cur: List<WorkoutSession>, prev: List<WorkoutSession>): List<MuscleStat> {
         fun byMuscle(list: List<WorkoutSession>) =
-            list.flatMap { it.exercises }.groupBy { it.muscle() }.mapValues { (_, v) -> v.sumOf { it.volumeKg() } }
+            list.flatMap { it.sets }.groupBy { MuscleMapper.forExercise(it.exerciseName) }.mapValues { (_, v) -> v.sumOf { it.volumeKg() } }
 
         val c = byMuscle(cur)
         val p = byMuscle(prev)
@@ -180,13 +175,13 @@ object StatsCalculator {
     }
 }
 
-/* ───────────────────────── 4) ViewModel ───────────────────────── */
-
-class StatsViewModel(repo: WorkoutRepository = WorkoutRepository) : ViewModel() {
+class StatsViewModel(
+    workoutRepository: WorkoutRepository
+) : ViewModel() {
     private val range = MutableStateFlow(StatsRange.THREE_MONTHS)
 
     val state: StateFlow<StatsUiState> =
-        combine(repo.sessions, range) { sessions, r -> StatsCalculator.compute(sessions, r, LocalDate.now()) }
+        combine(workoutRepository.observeAllSessions(), range) { sessions, r -> StatsCalculator.compute(sessions, r, LocalDate.now()) }
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(5_000),
@@ -194,14 +189,28 @@ class StatsViewModel(repo: WorkoutRepository = WorkoutRepository) : ViewModel() 
             )
 
     fun select(r: StatsRange) { range.value = r }
-}
 
-/* ───────────────────────── 5) UI ───────────────────────── */
+    companion object {
+        fun provideFactory(repository: WorkoutRepository): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return StatsViewModel(repository) as T
+                }
+            }
+    }
+}
 
 private fun kg(v: Double): String = NumberFormat.getIntegerInstance(Locale.US).format(v.roundToInt())
 
 @Composable
-fun StatsScreen(vm: StatsViewModel = viewModel()) {
+fun StatsScreen(
+    vm: StatsViewModel = viewModel(
+        factory = StatsViewModel.provideFactory(
+            (LocalContext.current.applicationContext as IronWillApplication).container.workoutRepository
+        )
+    )
+) {
     val ui by vm.state.collectAsState()
 
     Column(
@@ -214,7 +223,6 @@ fun StatsScreen(vm: StatsViewModel = viewModel()) {
     ) {
         ScreenHeader(title = stringResource(R.string.stats_title))
 
-        // Refactored to use the shared SegmentedControl component
         SegmentedControl(
             items = StatsRange.values().toList(),
             selectedItem = ui.range,
