@@ -22,8 +22,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -31,9 +31,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.tooling.preview.Preview
 import com.example.ironwill.R
+import com.example.ironwill.ui.components.AppTextField
+import com.example.ironwill.ui.components.PrimaryButton
+import com.example.ironwill.ui.theme.Dimens
+import com.example.ironwill.ui.theme.IronWillTheme
 
 @Composable
 fun SignUpScreen(
@@ -46,87 +49,74 @@ fun SignUpScreen(
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
-    val inputColors = TextFieldDefaults.colors(
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        focusedIndicatorColor = Color.Transparent,
-        unfocusedIndicatorColor = Color.Transparent,
-        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        focusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 24.dp)
+            .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingLarge)
     ) {
         // Back button
         IconButton(
             onClick = onNavigateToLogin,
             modifier = Modifier
-                .size(40.dp)
+                .size(Dimens.buttonHeightSmall)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // Header
         Text(
-            text = "Create your account",
-            fontSize = 28.sp,
+            text = stringResource(R.string.create_account_title),
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
         Text(
-            text = "Start tracking your progress",
-            fontSize = 14.sp,
+            text = stringResource(R.string.signup_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // Google sign-up button
         Button(
             onClick = onGoogleSignUpClick,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(Dimens.cornerRadiusMedium),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(Dimens.buttonHeightStandard)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_google),
-                contentDescription = "Google Icon",
-                modifier = Modifier.size(20.dp)
+                contentDescription = null,
+                modifier = Modifier.size(Dimens.iconSizeMedium)
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(Dimens.spacingMedium))
             Text(
-                text = "Continue with Google",
-                fontSize = 15.sp,
+                text = stringResource(R.string.continue_with_google),
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // OR divider
         Row(
@@ -138,10 +128,10 @@ fun SignUpScreen(
                 color = MaterialTheme.colorScheme.surfaceContainerHighest
             )
             Text(
-                text = "OR",
-                fontSize = 12.sp,
+                text = stringResource(R.string.or_divider),
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp)
+                modifier = Modifier.padding(horizontal = Dimens.paddingMedium)
             )
             HorizontalDivider(
                 modifier = Modifier.weight(1f),
@@ -149,66 +139,54 @@ fun SignUpScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // Full name input
-        TextField(
+        AppTextField(
             value = fullName,
             onValueChange = { fullName = it },
-            placeholder = { Text("Full name") },
+            placeholder = stringResource(R.string.full_name_label),
             leadingIcon = {
-                Icon(imageVector = Icons.Outlined.Person, contentDescription = "Full name")
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            colors = inputColors,
-            modifier = Modifier.fillMaxWidth()
+                Icon(imageVector = Icons.Outlined.Person, contentDescription = stringResource(R.string.full_name_label))
+            }
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingMedium))
 
         // Email address input
-        TextField(
+        AppTextField(
             value = email,
             onValueChange = { email = it },
-            placeholder = { Text("Email address") },
+            placeholder = stringResource(R.string.email_label),
             leadingIcon = {
-                Icon(imageVector = Icons.Outlined.Email, contentDescription = "Email")
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            colors = inputColors,
-            modifier = Modifier.fillMaxWidth()
+                Icon(imageVector = Icons.Outlined.Email, contentDescription = stringResource(R.string.email_label))
+            }
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingMedium))
 
         // Password input
-        TextField(
+        AppTextField(
             value = password,
             onValueChange = { password = it },
-            placeholder = { Text("Password") },
+            placeholder = stringResource(R.string.password_placeholder),
             leadingIcon = {
-                Icon(imageVector = Icons.Outlined.Lock, contentDescription = "Password")
+                Icon(imageVector = Icons.Outlined.Lock, contentDescription = stringResource(R.string.password_placeholder))
             },
             trailingIcon = {
                 val icon = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
                 IconButton(onClick = { passwordVisible = !passwordVisible }) {
                     Icon(
                         imageVector = icon,
-                        contentDescription = "Toggle password visibility",
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             },
-            singleLine = true,
-            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-            shape = RoundedCornerShape(12.dp),
-            colors = inputColors,
-            modifier = Modifier.fillMaxWidth()
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation()
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
         // Password requirement hint
         Row(
@@ -221,21 +199,21 @@ fun SignUpScreen(
                     imageVector = Icons.Outlined.Info,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(Dimens.iconSizeSmall)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(Dimens.spacingSmall))
                 Text(
-                    text = "At least 8 characters",
-                    fontSize = 12.sp,
+                    text = stringResource(R.string.password_hint),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingExtraSmall)) {
                 val isStrong = password.length >= 8
                 repeat(3) {
                     Box(
                         modifier = Modifier
-                            .size(5.dp)
+                            .size(Dimens.spacingSmall)
                             .clip(CircleShape)
                             .background(
                                 if (isStrong) MaterialTheme.colorScheme.tertiary
@@ -246,55 +224,53 @@ fun SignUpScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // Terms and Privacy Policy text
-        val termsText = buildAnnotatedString {
-            append("By signing up you agree to the ")
-            withStyle(SpanStyle(color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Medium)) {
-                append("Terms")
-            }
-            append(" and ")
-            withStyle(SpanStyle(color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Medium)) {
-                append("Privacy Policy")
+        val termsPrefix = stringResource(R.string.terms_prefix)
+        val termsLink = stringResource(R.string.terms_link)
+        val termsAnd = stringResource(R.string.terms_and)
+        val privacyLink = stringResource(R.string.privacy_link)
+
+        val secondaryColor = MaterialTheme.colorScheme.secondary
+        val termsText = remember(termsPrefix, termsLink, termsAnd, privacyLink, secondaryColor) {
+            buildAnnotatedString {
+                append(termsPrefix)
+                withStyle(SpanStyle(color = secondaryColor, fontWeight = FontWeight.Medium)) {
+                    append(termsLink)
+                }
+                append(termsAnd)
+                withStyle(SpanStyle(color = secondaryColor, fontWeight = FontWeight.Medium)) {
+                    append(privacyLink)
+                }
             }
         }
         Text(
             text = termsText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // Primary create account button
-        Button(
-            onClick = onSignUpClick,
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-        ) {
+        PrimaryButton(onClick = onSignUpClick) {
             Text(
-                text = "Create account",
-                fontSize = 16.sp,
+                text = stringResource(R.string.create_account_title),
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(Dimens.spacingSmall))
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(Dimens.iconSizeSmall)
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // Log in navigation link
         Row(
@@ -303,17 +279,25 @@ fun SignUpScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Already have an account? ",
-                fontSize = 14.sp,
+                text = stringResource(R.string.already_have_account),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "Log in",
-                fontSize = 14.sp,
+                text = stringResource(R.string.log_in),
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.clickable { onNavigateToLogin() }
             )
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SignUpScreenPreview() {
+    IronWillTheme {
+        SignUpScreen(onSignUpClick = {}, onNavigateToLogin = {})
     }
 }

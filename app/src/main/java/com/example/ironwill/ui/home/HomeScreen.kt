@@ -1,6 +1,5 @@
 package com.example.ironwill.ui.home
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,29 +21,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.ironwill.ui.theme.PrimaryBlue
-import com.example.ironwill.ui.theme.SurfaceContainer
-import com.example.ironwill.ui.theme.SurfaceContainerHigh
-import com.example.ironwill.ui.theme.SurfaceContainerHighest
-import com.example.ironwill.ui.theme.SurfaceFloor
-import com.example.ironwill.ui.theme.TertiaryGreen
-import com.example.ironwill.ui.theme.TextPrimary
-import com.example.ironwill.ui.theme.TextSecondary
+import com.example.ironwill.R
+import com.example.ironwill.ui.components.*
+import com.example.ironwill.ui.theme.Dimens
+import com.example.ironwill.ui.theme.IronWillTheme
 import java.text.NumberFormat
 import java.util.Locale
-
-private val CardDark = SurfaceContainerHigh
-private val CardInnerDark = SurfaceContainer
-private val BorderSubtle = SurfaceContainerHighest
-private val AccentGreen = TertiaryGreen
-private val PrBadgeBg = SurfaceContainerHigh
 
 @Composable
 fun HomeScreen(
@@ -72,47 +61,56 @@ fun HomeScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp)
+                .padding(horizontal = Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacingLarge),
+            contentPadding = PaddingValues(top = Dimens.paddingMedium, bottom = Dimens.bottomNavHeight)
         ) {
             // 0. Resume Workout Banner if active
             if (isWorkoutActive) {
                 item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onStartWorkout() },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = TertiaryGreen.copy(alpha = 0.15f)),
-                        border = BorderStroke(1.dp, TertiaryGreen)
+                    AppCard(
+                        modifier = Modifier.clickable { onStartWorkout() },
+                        containerColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f)
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .size(10.dp)
+                                        .size(Dimens.spacingMedium)
                                         .clip(CircleShape)
-                                        .background(TertiaryGreen)
+                                        .background(MaterialTheme.colorScheme.tertiary)
                                 )
-                                Spacer(modifier = Modifier.width(10.dp))
+                                Spacer(modifier = Modifier.width(Dimens.spacingSmall))
                                 Column {
-                                    Text(text = "Workout in Progress", color = TertiaryGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text(text = activeWorkoutTitle, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = stringResource(R.string.workout_in_progress),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.tertiary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = activeWorkoutTitle,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
                             }
                             Button(
-                                onClick = { onStartWorkout() },
-                                colors = ButtonDefaults.buttonColors(containerColor = TertiaryGreen),
-                                shape = RoundedCornerShape(10.dp)
+                                onClick = onStartWorkout,
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
+                                shape = RoundedCornerShape(Dimens.cornerRadiusSmall)
                             ) {
-                                Text("Resume", color = SurfaceFloor, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = stringResource(R.string.resume),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onTertiary,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -121,38 +119,31 @@ fun HomeScreen(
 
             // 1. Top Bar (Home + Profile Icon)
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Home",
-                        color = TextPrimary,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(CardDark)
-                            .clickable { onProfileClick() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Person,
-                            contentDescription = "Profile",
-                            tint = TextSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
+                ScreenHeader(
+                    title = stringResource(R.string.home_title),
+                    endAction = {
+                        Box(
+                            modifier = Modifier
+                                .size(Dimens.buttonHeightSmall)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable { onProfileClick() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(Dimens.iconSizeMedium)
+                            )
+                        }
                     }
-                }
+                )
             }
 
             // 2. Greeting & Week Badge
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -160,48 +151,38 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = viewModel.dynamicGreeting,
-                            color = TextPrimary,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
-                                    .size(7.dp)
+                                    .size(Dimens.spacingSmall)
                                     .clip(CircleShape)
-                                    .background(AccentGreen)
+                                    .background(MaterialTheme.colorScheme.tertiary)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(Dimens.spacingSmall))
                             Text(
-                                text = "WEEK ${viewModel.weekOfBlock} OF BLOCK",
-                                color = AccentGreen,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp
+                                text = stringResource(R.string.week_of_block_format, viewModel.weekOfBlock),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
                     Text(
-                        text = "Ready for today's session? Push hypertrophy is queued.",
-                        color = TextSecondary,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
+                        text = stringResource(R.string.home_greeting_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             // 3. Log Session Card (+ Start Empty Workout & Saved Routines)
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = CardDark),
-                    border = BorderStroke(1.dp, BorderSubtle)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
+                AppCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -211,46 +192,36 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Filled.Bolt,
                                     contentDescription = null,
-                                    tint = PrimaryBlue,
-                                    modifier = Modifier.size(16.dp)
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(Dimens.iconSizeSmall)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(Dimens.spacingExtraSmall))
                                 Text(
-                                    text = "LOG SESSION",
-                                    color = TextSecondary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.8.sp
+                                    text = stringResource(R.string.log_session),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                             Text(
-                                text = "Gym Mode Active",
-                                color = TextSecondary,
-                                fontSize = 12.sp
+                                text = stringResource(R.string.gym_mode_active),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
-                        Button(
-                            onClick = {
-                                viewModel.startEmptyWorkout { onStartWorkout() }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
+                        PrimaryButton(
+                            onClick = { viewModel.startEmptyWorkout { onStartWorkout() } }
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Add,
                                 contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(Dimens.iconSizeMedium)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(Dimens.spacingSmall))
                             Text(
-                                text = "Start Empty Workout",
-                                color = Color.White,
-                                fontSize = 15.sp,
+                                text = stringResource(R.string.start_empty_workout),
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -261,21 +232,20 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "SAVED ROUTINES",
-                                color = TextSecondary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.8.sp
+                                text = stringResource(R.string.saved_routines),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "${viewModel.savedRoutines.size} active",
-                                color = TextSecondary,
-                                fontSize = 12.sp
+                                text = stringResource(R.string.active_routines_count, viewModel.savedRoutines.size),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
                         LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium)
                         ) {
                             items(viewModel.savedRoutines) { routine ->
                                 RoutineMiniCard(
@@ -294,38 +264,38 @@ fun HomeScreen(
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium)
                 ) {
                     StatCard(
                         modifier = Modifier
                             .weight(1f)
                             .clickable { showGoalDialog = true },
-                        title = "Workouts",
-                        mainValue = "${viewModel.workoutsCompletedThisWeek}",
+                        title = stringResource(R.string.workouts),
+                        mainValue = viewModel.workoutsCompletedThisWeek.toString(),
                         subValue = "/${viewModel.weeklyWorkoutGoal}",
-                        footer = "this week"
+                        footer = stringResource(R.string.this_week)
                     )
 
                     StatCard(
                         modifier = Modifier.weight(1f),
-                        title = "Volume",
+                        title = stringResource(R.string.volume),
                         mainValue = formatVolumeShort(viewModel.totalVolumeKg),
                         subValue = "",
-                        footer = "kg lifted"
+                        footer = stringResource(R.string.kg_lifted)
                     )
 
                     StatCard(
                         modifier = Modifier.weight(1f),
-                        title = "Streak",
-                        mainValue = "${viewModel.activeStreakDays}",
+                        title = stringResource(R.string.streak),
+                        mainValue = viewModel.activeStreakDays.toString(),
                         subValue = " d",
-                        footer = "active streak",
+                        footer = stringResource(R.string.active_streak),
                         trailingIcon = {
                             Icon(
                                 imageVector = Icons.Filled.LocalFireDepartment,
-                                contentDescription = "Streak",
-                                tint = AccentGreen,
-                                modifier = Modifier.size(16.dp)
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(Dimens.iconSizeSmall)
                             )
                         }
                     )
@@ -334,25 +304,11 @@ fun HomeScreen(
 
             // 5. Recent Workouts Header
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Recent Workouts",
-                        color = TextPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = if (showAllWorkouts) "Show less" else "View all>",
-                        color = PrimaryBlue,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable { showAllWorkouts = !showAllWorkouts }
-                    )
-                }
+                SectionHeader(
+                    title = stringResource(R.string.recent_workouts),
+                    actionText = if (showAllWorkouts) stringResource(R.string.show_less) else stringResource(R.string.view_all),
+                    onActionClick = { showAllWorkouts = !showAllWorkouts }
+                )
             }
 
             // 6. Recent Workouts List
@@ -361,7 +317,7 @@ fun HomeScreen(
             }
         }
 
-        // نافذة تعديل هدف التمارين الأسبوعي
+        // Weekly workout goal dialog
         if (showGoalDialog) {
             WeeklyGoalDialog(
                 currentGoal = viewModel.weeklyWorkoutGoal,
@@ -384,35 +340,35 @@ private fun RoutineMiniCard(
         modifier = Modifier
             .width(138.dp)
             .clickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
-        color = CardInnerDark,
-        border = BorderStroke(1.dp, BorderSubtle)
+        shape = RoundedCornerShape(Dimens.cornerRadiusMedium),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceContainerHighest)
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(Dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spacingExtraSmall)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = routine.title,
-                    color = TextPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 if (routine.isNextUp) {
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(Dimens.spacingSmall))
                     Box(
                         modifier = Modifier
-                            .size(6.dp)
+                            .size(Dimens.spacingSmall)
                             .clip(CircleShape)
-                            .background(PrimaryBlue)
+                            .background(MaterialTheme.colorScheme.primary)
                     )
                 }
             }
             Text(
                 text = routine.muscles,
-                color = TextSecondary,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -429,16 +385,8 @@ private fun StatCard(
     footer: String,
     trailingIcon: (@Composable () -> Unit)? = null
 ) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = CardDark),
-        border = BorderStroke(1.dp, BorderSubtle)
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+    AppCard(modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -446,31 +394,31 @@ private fun StatCard(
             ) {
                 Text(
                     text = title,
-                    color = TextSecondary,
-                    fontSize = 12.sp
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 trailingIcon?.invoke()
             }
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = mainValue,
-                    color = TextPrimary,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 if (subValue.isNotEmpty()) {
                     Text(
                         text = subValue,
-                        color = TextSecondary,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(bottom = 3.dp)
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 2.dp)
                     )
                 }
             }
             Text(
                 text = footer,
-                color = TextSecondary,
-                fontSize = 11.sp
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -480,45 +428,37 @@ private fun StatCard(
 private fun RecentWorkoutCard(session: WorkoutSession) {
     val numberFormatter = remember { NumberFormat.getNumberInstance(Locale.US) }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = CardDark),
-        border = BorderStroke(1.dp, BorderSubtle)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+    AppCard {
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingExtraSmall)) {
                     Text(
                         text = session.title,
-                        color = TextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "${session.timeAgo}  •  ${session.durationMin} min  •  ${session.exercises.size} exercises",
-                        color = TextSecondary,
-                        fontSize = 12.sp
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "${numberFormatter.format(session.totalVolumeKg)} kg",
-                        color = TextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "work volume",
-                        color = TextSecondary,
-                        fontSize = 11.sp
+                        text = stringResource(R.string.work_volume),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -534,55 +474,55 @@ private fun RecentWorkoutCard(session: WorkoutSession) {
                         Icon(
                             imageVector = Icons.Filled.CheckCircle,
                             contentDescription = null,
-                            tint = TextSecondary,
-                            modifier = Modifier.size(15.dp)
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(Dimens.iconSizeSmall)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(Dimens.spacingSmall))
                         Text(
                             text = session.customHighlightText,
-                            color = TextSecondary,
-                            fontSize = 12.sp
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     session.rpeText?.let {
-                        Text(text = it, color = TextSecondary, fontSize = 12.sp)
+                        Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else if (topEx != null) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    color = CardInnerDark
+                    shape = RoundedCornerShape(Dimens.cornerRadiusSmall),
+                    color = MaterialTheme.colorScheme.surfaceContainer
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = Dimens.paddingSmall, vertical = Dimens.spacingSmall),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (topEx.isPr) {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = PrBadgeBg
+                                shape = RoundedCornerShape(Dimens.spacingExtraSmall),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = Dimens.spacingSmall, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.EmojiEvents,
-                                        contentDescription = "PR",
-                                        tint = AccentGreen,
-                                        modifier = Modifier.size(12.dp)
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier.size(Dimens.spacingMedium)
                                     )
                                     Spacer(modifier = Modifier.width(2.dp))
                                     Text(
-                                        text = "PR",
-                                        color = AccentGreen,
-                                        fontSize = 11.sp,
+                                        text = stringResource(R.string.pr_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.tertiary,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(Dimens.spacingSmall))
                         }
                         val weightClean = if (topEx.weightKg % 1f == 0f) {
                             topEx.weightKg.toInt().toString()
@@ -591,9 +531,9 @@ private fun RecentWorkoutCard(session: WorkoutSession) {
                         }
                         Text(
                             text = "${topEx.name} $weightClean kg × ${topEx.reps} reps",
-                            color = TextPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -612,48 +552,59 @@ private fun WeeklyGoalDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = CardDark,
-        title = { Text("Weekly Workout Goal", color = TextPrimary) },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = {
+            Text(
+                text = stringResource(R.string.weekly_workout_goal_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
         text = {
-            OutlinedTextField(
+            AppTextField(
                 value = goalInput,
                 onValueChange = { goalInput = it },
-                label = { Text("Workouts per week (1-14)") },
+                placeholder = stringResource(R.string.workouts_per_week_label),
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                colors = darkTextFieldColors()
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
         },
         confirmButton = {
             Button(
                 onClick = { onSave(goalInput.toIntOrNull() ?: currentGoal) },
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
-                Text("Save", color = Color.White)
+                Text(
+                    text = stringResource(R.string.save),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text(
+                    text = stringResource(R.string.cancel),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     )
 }
-
-@Composable
-private fun darkTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = TextPrimary,
-    unfocusedTextColor = TextPrimary,
-    focusedBorderColor = PrimaryBlue,
-    unfocusedBorderColor = BorderSubtle,
-    focusedLabelColor = PrimaryBlue,
-    unfocusedLabelColor = TextSecondary
-)
 
 private fun formatVolumeShort(volumeKg: Int): String {
     return if (volumeKg >= 1000) {
         String.format(Locale.US, "%.1fk", volumeKg / 1000.0)
     } else {
         volumeKg.toString()
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun HomeScreenPreview() {
+    IronWillTheme {
+        HomeScreen()
     }
 }

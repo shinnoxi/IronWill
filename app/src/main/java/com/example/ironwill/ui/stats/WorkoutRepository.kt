@@ -1,10 +1,10 @@
 package com.example.ironwill.data
 
 import android.content.Context
-import com.example.ironwill.data.local.ExerciseEntity
 import com.example.ironwill.data.local.IronWillDatabase
 import com.example.ironwill.data.local.WorkoutDao
 import com.example.ironwill.data.local.WorkoutEntity
+import com.example.ironwill.data.local.WorkoutExerciseEntity
 import com.example.ironwill.ui.home.ExerciseEntry
 import com.example.ironwill.ui.home.WorkoutSession
 import kotlinx.coroutines.CoroutineScope
@@ -61,7 +61,7 @@ object WorkoutRepository {
             dao.insertWorkout(workoutEntity)
 
             val exerciseEntities = session.exercises.map { ex ->
-                ExerciseEntity(
+                WorkoutExerciseEntity(
                     id = ex.id,
                     workoutId = session.id,
                     name = ex.name,

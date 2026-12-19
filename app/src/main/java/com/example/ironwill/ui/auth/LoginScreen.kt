@@ -19,14 +19,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.tooling.preview.Preview
 import com.example.ironwill.R
+import com.example.ironwill.ui.components.AppTextField
+import com.example.ironwill.ui.components.PrimaryButton
+import com.example.ironwill.ui.theme.Dimens
+import com.example.ironwill.ui.theme.IronWillTheme
 
 @Composable
 fun LoginScreen(
@@ -35,6 +39,8 @@ fun LoginScreen(
     onGoogleSignInClick: () -> Unit = {},
     onForgotPasswordClick: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -42,25 +48,30 @@ fun LoginScreen(
     var emailError by remember { mutableStateOf<String?>(null) }
     var passwordError by remember { mutableStateOf<String?>(null) }
 
+    val emailRequiredText = stringResource(R.string.email_required)
+    val invalidEmailText = stringResource(R.string.invalid_email)
+    val passwordRequiredText = stringResource(R.string.password_required)
+    val passwordLengthText = stringResource(R.string.password_length_error)
+
     fun validateAndSubmit() {
         var isValid = true
         val trimmedEmail = email.trim()
 
         if (trimmedEmail.isEmpty()) {
-            emailError = "Email is required"
+            emailError = emailRequiredText
             isValid = false
         } else if (!trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
-            emailError = "Please enter a valid email address"
+            emailError = invalidEmailText
             isValid = false
         } else {
             emailError = null
         }
 
         if (password.isEmpty()) {
-            passwordError = "Password is required"
+            passwordError = passwordRequiredText
             isValid = false
         } else if (password.length < 6) {
-            passwordError = "Password must be at least 6 characters"
+            passwordError = passwordLengthText
             isValid = false
         } else {
             passwordError = null
@@ -71,103 +82,88 @@ fun LoginScreen(
         }
     }
 
-    val inputColors = TextFieldDefaults.colors(
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        focusedIndicatorColor = Color.Transparent,
-        unfocusedIndicatorColor = Color.Transparent,
-        errorIndicatorColor = Color.Transparent,
-        errorContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        focusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 32.dp),
+            .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingExtraLarge),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         // Brand logo
         Image(
             painter = painterResource(id = R.drawable.ic_ironwill_logo),
-            contentDescription = "IronWill Logo",
+            contentDescription = stringResource(R.string.app_name),
             modifier = Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .size(Dimens.iconSizeExtraLarge)
+                .clip(RoundedCornerShape(Dimens.cornerRadiusMedium))
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // App name with active green dot
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "IronWill",
-                fontSize = 26.sp,
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(Dimens.spacingSmall))
             Box(
                 modifier = Modifier
-                    .size(6.dp)
+                    .size(Dimens.spacingSmall)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.tertiary)
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingMedium))
 
         Text(
-            text = "Welcome back",
-            fontSize = 20.sp,
+            text = stringResource(R.string.welcome_back),
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground
         )
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingExtraSmall))
 
         Text(
-            text = "Log in to continue your progress",
-            fontSize = 14.sp,
+            text = stringResource(R.string.login_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // Google sign-in button
         Button(
             onClick = onGoogleSignInClick,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(Dimens.cornerRadiusMedium),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(Dimens.buttonHeightStandard)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_google),
-                contentDescription = "Google Icon",
-                modifier = Modifier.size(20.dp)
+                contentDescription = null,
+                modifier = Modifier.size(Dimens.iconSizeMedium)
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(Dimens.spacingMedium))
             Text(
-                text = "Continue with Google",
-                fontSize = 15.sp,
+                text = stringResource(R.string.continue_with_google),
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // OR divider
         Row(
@@ -179,10 +175,10 @@ fun LoginScreen(
                 color = MaterialTheme.colorScheme.surfaceContainerHighest
             )
             Text(
-                text = "OR",
-                fontSize = 12.sp,
+                text = stringResource(R.string.or_divider),
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp)
+                modifier = Modifier.padding(horizontal = Dimens.paddingMedium)
             )
             HorizontalDivider(
                 modifier = Modifier.weight(1f),
@@ -190,78 +186,52 @@ fun LoginScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // Email input
-        TextField(
+        AppTextField(
             value = email,
             onValueChange = {
                 email = it
                 if (emailError != null) emailError = null
             },
-            placeholder = { Text("alex@example.com") },
+            placeholder = stringResource(R.string.email_placeholder),
             leadingIcon = {
-                Icon(imageVector = Icons.Outlined.Email, contentDescription = "Email")
+                Icon(imageVector = Icons.Outlined.Email, contentDescription = stringResource(R.string.email_label))
             },
             isError = emailError != null,
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            colors = inputColors,
-            modifier = Modifier.fillMaxWidth()
+            errorMessage = emailError
         )
-        if (emailError != null) {
-            Text(
-                text = emailError!!,
-                color = MaterialTheme.colorScheme.error,
-                fontSize = 12.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 4.dp, top = 4.dp)
-            )
-        }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingMedium))
 
         // Password input
-        TextField(
+        AppTextField(
             value = password,
             onValueChange = {
                 password = it
                 if (passwordError != null) passwordError = null
             },
-            placeholder = { Text("Password") },
+            placeholder = stringResource(R.string.password_placeholder),
             leadingIcon = {
-                Icon(imageVector = Icons.Outlined.Lock, contentDescription = "Password")
+                Icon(imageVector = Icons.Outlined.Lock, contentDescription = stringResource(R.string.password_placeholder))
             },
             trailingIcon = {
                 val icon = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
                 IconButton(onClick = { passwordVisible = !passwordVisible }) {
                     Icon(
                         imageVector = icon,
-                        contentDescription = "Toggle password visibility",
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             },
             isError = passwordError != null,
-            singleLine = true,
-            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-            shape = RoundedCornerShape(12.dp),
-            colors = inputColors,
-            modifier = Modifier.fillMaxWidth()
+            errorMessage = passwordError,
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation()
         )
-        if (passwordError != null) {
-            Text(
-                text = passwordError!!,
-                color = MaterialTheme.colorScheme.error,
-                fontSize = 12.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 4.dp, top = 4.dp)
-            )
-        }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingSmall))
 
         // Forgot password link
         Box(
@@ -269,59 +239,57 @@ fun LoginScreen(
             contentAlignment = Alignment.CenterEnd
         ) {
             Text(
-                text = "Forgot password?",
-                fontSize = 13.sp,
+                text = stringResource(R.string.forgot_password),
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier
                     .clickable { onForgotPasswordClick() }
-                    .padding(vertical = 4.dp)
+                    .padding(vertical = Dimens.spacingExtraSmall)
             )
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // Primary login button
-        Button(
-            onClick = { validateAndSubmit() },
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-        ) {
+        PrimaryButton(onClick = { validateAndSubmit() }) {
             Text(
-                text = "Log in",
-                fontSize = 16.sp,
+                text = stringResource(R.string.log_in),
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(Dimens.spacingSmall))
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(Dimens.iconSizeSmall)
             )
         }
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // Sign up navigation link
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Don't have an account? ",
-                fontSize = 14.sp,
+                text = stringResource(R.string.dont_have_account),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "Sign up",
-                fontSize = 14.sp,
+                text = stringResource(R.string.sign_up),
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.clickable { onNavigateToSignUp() }
             )
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LoginScreenPreview() {
+    IronWillTheme {
+        LoginScreen(onLoginClick = {}, onNavigateToSignUp = {})
     }
 }
