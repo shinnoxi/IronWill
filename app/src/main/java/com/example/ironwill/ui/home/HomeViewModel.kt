@@ -6,18 +6,43 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import com.example.ironwill.data.WorkoutDateUtils
-import com.example.ironwill.data.WorkoutRepository
+import com.example.ironwill.domain.model.WorkoutSession
+import com.example.ironwill.domain.repository.WorkoutRepository
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 
-class HomeViewModel : ViewModel() {
+data class ExerciseEntry(
+    val id: Long = System.currentTimeMillis(),
+    val name: String,
+    val weightKg: Float,
+    val reps: Int,
+    val isPr: Boolean = false
+)
+
+data class SavedRoutine(
+    val id: String,
+    val title: String,
+    val muscles: String,
+    val isNextUp: Boolean = false,
+    val defaultExercises: List<ExerciseEntry>
+)
+
+class HomeViewModel(
+    private val workoutRepository: WorkoutRepository
+) : ViewModel() {
 
     var userName by mutableStateOf("Athlete")
     var weekOfBlock by mutableIntStateOf(1)
     var weeklyWorkoutGoal by mutableIntStateOf(5)
 
-    // Observe sessions from Room repository
-    val recentWorkouts: StateFlow<List<WorkoutSession>> = WorkoutRepository.sessions
+    // Observe workouts reactively from domain repository via Flow
+    val recentWorkouts: StateFlow<List<WorkoutSession>> = workoutRepository
+        .observeAllSessions()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
     val workoutsCompletedThisWeek: Int
         get() = WorkoutDateUtils.calculateWeeklyWorkouts(recentWorkouts.value)
@@ -67,10 +92,6 @@ class HomeViewModel : ViewModel() {
         )
     )
 
-    init {
-        WorkoutRepository.seedDemo()
-    }
-
     fun startEmptyWorkout(onStart: () -> Unit) {
         ActiveWorkoutManager.startWorkout("Custom Workout")
         onStart()
@@ -85,5 +106,15 @@ class HomeViewModel : ViewModel() {
         if (newGoal in 1..14) {
             weeklyWorkoutGoal = newGoal
         }
+    }
+
+    companion object {
+        fun provideFactory(repository: WorkoutRepository): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return HomeViewModel(repository) as T
+                }
+            }
     }
 }

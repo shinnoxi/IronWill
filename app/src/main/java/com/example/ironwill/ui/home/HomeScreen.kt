@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -28,7 +29,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ironwill.IronWillApplication
 import com.example.ironwill.R
+import com.example.ironwill.data.WorkoutDateUtils
+import com.example.ironwill.domain.model.WorkoutSession
 import com.example.ironwill.ui.components.*
 import com.example.ironwill.ui.theme.Dimens
 import com.example.ironwill.ui.theme.IronWillTheme
@@ -39,7 +43,11 @@ import java.util.Locale
 fun HomeScreen(
     onProfileClick: () -> Unit = {},
     onStartWorkout: () -> Unit = {},
-    viewModel: HomeViewModel = viewModel()
+    viewModel: HomeViewModel = viewModel(
+        factory = HomeViewModel.provideFactory(
+            (LocalContext.current.applicationContext as IronWillApplication).container.workoutRepository
+        )
+    )
 ) {
     var showAllWorkouts by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
@@ -427,6 +435,7 @@ private fun StatCard(
 @Composable
 private fun RecentWorkoutCard(session: WorkoutSession) {
     val numberFormatter = remember { NumberFormat.getNumberInstance(Locale.US) }
+    val timeAgoStr = WorkoutDateUtils.formatTimeAgo(session.startedAt)
 
     AppCard {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium)) {
@@ -443,7 +452,7 @@ private fun RecentWorkoutCard(session: WorkoutSession) {
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "${session.timeAgo}  •  ${session.durationMin} min  •  ${session.exercises.size} exercises",
+                        text = "$timeAgoStr  •  ${session.durationMin} min  •  ${session.exercisesCount} exercises",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -463,7 +472,7 @@ private fun RecentWorkoutCard(session: WorkoutSession) {
                 }
             }
 
-            val topEx = session.highlightExercise
+            val topEx = session.highlightSet
             if (session.customHighlightText != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -530,7 +539,7 @@ private fun RecentWorkoutCard(session: WorkoutSession) {
                             topEx.weightKg.toString()
                         }
                         Text(
-                            text = "${topEx.name} $weightClean kg × ${topEx.reps} reps",
+                            text = "${topEx.exerciseName} $weightClean kg × ${topEx.reps} reps",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface
@@ -598,13 +607,5 @@ private fun formatVolumeShort(volumeKg: Int): String {
         String.format(Locale.US, "%.1fk", volumeKg / 1000.0)
     } else {
         volumeKg.toString()
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun HomeScreenPreview() {
-    IronWillTheme {
-        HomeScreen()
     }
 }
