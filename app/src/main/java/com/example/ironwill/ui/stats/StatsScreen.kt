@@ -2,11 +2,11 @@ package com.example.ironwill.ui.stats
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -22,32 +22,40 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ironwill.R
 import com.example.ironwill.data.WorkoutRepository
+import com.example.ironwill.ui.components.AppCard
+import com.example.ironwill.ui.components.ScreenHeader
+import com.example.ironwill.ui.components.SegmentedControl
 import com.example.ironwill.ui.home.ExerciseEntry
 import com.example.ironwill.ui.home.WorkoutSession
+import com.example.ironwill.ui.theme.Dimens
+import com.example.ironwill.ui.theme.IronWillTheme
 import kotlinx.coroutines.flow.*
 import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.Instant
-import java.time.ZoneId
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/* ───────────────────────── 1) Adapter (مظبوط على models بتاعتك) ───────────────────────── */
+/* ───────────────────────── 1) Adapter ───────────────────────── */
 
 private fun ExerciseEntry.volumeKg(): Double = (weightKg * reps).toDouble()
 private fun ExerciseEntry.muscle(): String = MuscleMapper.forExercise(name)
@@ -55,7 +63,6 @@ private fun WorkoutSession.day(): LocalDate =
     Instant.ofEpochMilli(createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
 private fun WorkoutSession.totalVolume(): Double = exercises.sumOf { it.volumeKg() }
 
-/** الـ ExerciseEntry مفيهوش عضلة، فبنحددها من اسم التمرين. زوّدي كلمات حسب تمارينك. */
 object MuscleMapper {
     private val rules: List<Pair<String, List<String>>> = listOf(
         "Legs" to listOf("squat", "leg", "calf", "calves", "lunge", "romanian", "rdl", "hip thrust", "glute", "hamstring", "quad"),
@@ -73,16 +80,16 @@ object MuscleMapper {
 
 /* ───────────────────────── 2) Models ───────────────────────── */
 
-enum class StatsRange(val label: String, val days: Int, val prevLabel: String) {
-    WEEK("Week", 7, "last week"),
-    MONTH("Month", 30, "last month"),
-    THREE_MONTHS("3 Months", 90, "previous 3 months")
+enum class StatsRange(val days: Int, val prevLabelRes: Int) {
+    WEEK(7, R.string.range_week),
+    MONTH(30, R.string.range_month),
+    THREE_MONTHS(90, R.string.range_3months)
 }
 
 data class ChartData(
-    val labels: List<String>,      // كل الـ labels (بما فيها label التوقع)
-    val logged: List<Double>,      // القيم الفعلية
-    val forecast: Double?          // القيمة المتوقعة للنقطة اللي بعد آخر logged
+    val labels: List<String>,
+    val logged: List<Double>,
+    val forecast: Double?
 )
 
 data class MuscleStat(val name: String, val changePct: Int?, val progress: Float)
@@ -96,7 +103,7 @@ data class StatsUiState(
     val muscles: List<MuscleStat> = emptyList()
 )
 
-/* ───────────────────────── 3) الحسابات (من تمارين Home الحقيقية) ───────────────────────── */
+/* ───────────────────────── 3) Calculations ───────────────────────── */
 
 object StatsCalculator {
 
@@ -127,14 +134,12 @@ object StatsCalculator {
             sessions.filter { it.day() in from..to }.sumOf { it.totalVolume() }
 
         return if (range == StatsRange.WEEK) {
-            // Mon..Sun للأسبوع الحالي، والأيام الجاية بتبقى forecast
             val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-            val loggedDays = today.dayOfWeek.value            // Mon=1..Sun=7
+            val loggedDays = today.dayOfWeek.value
             val logged = (0 until loggedDays).map { volumeBetween(monday.plusDays(it.toLong()), monday.plusDays(it.toLong())) }
             ChartData(names, logged, if (loggedDays < 7) forecast(logged) else null)
         } else {
-            // أسابيع: 4 للشهر، 12 لـ 3 شهور
             val buckets = range.days / 7
             val first = today.minusDays(buckets * 7L - 1)
             val logged = (0 until buckets).map {
@@ -146,7 +151,6 @@ object StatsCalculator {
         }
     }
 
-    /** توقع بسيط: آخر قيمة + متوسط التغيّر في آخر 3 نقاط */
     private fun forecast(logged: List<Double>): Double? {
         if (logged.size < 2) return null
         val tail = logged.takeLast(4)
@@ -166,7 +170,7 @@ object StatsCalculator {
         return names.map { name ->
             val cv = c[name] ?: 0.0
             val pv = p[name] ?: 0.0
-            val capacity = max(cv, pv) * 1.15            // السعة = أحسن حجم عضلة × 1.15
+            val capacity = max(cv, pv) * 1.15
             MuscleStat(
                 name = name,
                 changePct = if (pv > 0) ((cv - pv) / pv * 100).roundToInt() else null,
@@ -194,14 +198,6 @@ class StatsViewModel(repo: WorkoutRepository = WorkoutRepository) : ViewModel() 
 
 /* ───────────────────────── 5) UI ───────────────────────── */
 
-private val Bg = Color(0xFF0D0D0F)
-private val Card = Color(0xFF17171A)
-private val Blue = Color(0xFF4561E8)
-private val Green = Color(0xFF34D399)
-private val Red = Color(0xFFF87171)
-private val Muted = Color(0xFF8A8A93)
-private val Gray = Color(0xFF6B6B73)
-
 private fun kg(v: Double): String = NumberFormat.getIntegerInstance(Locale.US).format(v.roundToInt())
 
 @Composable
@@ -209,94 +205,128 @@ fun StatsScreen(vm: StatsViewModel = viewModel()) {
     val ui by vm.state.collectAsState()
 
     Column(
-        Modifier.fillMaxSize().background(Bg)
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+        verticalArrangement = Arrangement.spacedBy(Dimens.spacingLarge)
     ) {
-        Text("Stats", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        ScreenHeader(title = stringResource(R.string.stats_title))
 
-        RangeSelector(ui.range, vm::select)
+        // Refactored to use the shared SegmentedControl component
+        SegmentedControl(
+            items = StatsRange.values().toList(),
+            selectedItem = ui.range,
+            onItemSelected = vm::select,
+            labelProvider = { stringResource(it.prevLabelRes) }
+        )
+
         TotalVolumeCard(ui)
         ChartCard(ui.chart)
         MuscleCard(ui.muscles)
 
-        Spacer(Modifier.height(80.dp)) // مساحة للـ bottom nav
+        Spacer(Modifier.height(Dimens.bottomNavHeight))
     }
 }
 
 @Composable
-private fun RangeSelector(selected: StatsRange, onSelect: (StatsRange) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Card).padding(4.dp)) {
-        StatsRange.values().forEach { r ->
-            val on = r == selected
-            Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                    .background(if (on) Color(0xFF2A2A2F) else Color.Transparent)
-                    .clickable { onSelect(r) }
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(r.label, color = if (on) Color.White else Muted, fontSize = 13.sp,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
-            }
-        }
-    }
-}
-
-@Composable
-private fun CardBox(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).padding(16.dp), content = content)
-}
-
-@Composable
-private fun TotalVolumeCard(ui: StatsUiState) = CardBox {
-    Text("TOTAL VOLUME", color = Muted, fontSize = 11.sp, letterSpacing = 1.sp)
-    Spacer(Modifier.height(6.dp))
+private fun TotalVolumeCard(ui: StatsUiState) = AppCard {
+    Text(
+        text = stringResource(R.string.total_volume),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        letterSpacing = 1.sp
+    )
+    Spacer(Modifier.height(Dimens.spacingSmall))
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(kg(ui.totalVolume), color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
-        Text(" kg", color = Muted, fontSize = 16.sp, modifier = Modifier.padding(bottom = 6.dp))
+        Text(
+            text = kg(ui.totalVolume),
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = " kg",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = Dimens.spacingSmall)
+        )
     }
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(Dimens.spacingSmall))
     Row(verticalAlignment = Alignment.CenterVertically) {
         val pct = ui.changePct
         if (pct == null) {
-            Text("No data for ${ui.range.prevLabel}", color = Muted, fontSize = 12.sp)
+            Text(
+                text = "No previous period data",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         } else {
             val up = pct >= 0
             Text(
-                "${if (up) "▲" else "▼"} ${abs(pct)}% vs ${ui.range.prevLabel}",
-                color = if (up) Green else Red, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                text = "${if (up) "▲" else "▼"} ${abs(pct)}% vs previous",
+                color = if (up) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold
             )
-            Spacer(Modifier.width(8.dp))
-            Text("${if (ui.changeKg >= 0) "+" else "-"}${kg(abs(ui.changeKg))} kg", color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.width(Dimens.paddingSmall))
+            Text(
+                text = "${if (ui.changeKg >= 0) "+" else "-"}${kg(abs(ui.changeKg))} kg",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
 
 @Composable
-private fun ChartCard(chart: ChartData) = CardBox {
+private fun ChartCard(chart: ChartData) = AppCard {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Column {
-            Text("Volume Distribution", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("Daily tonnage & forecast", color = Muted, fontSize = 11.sp)
+            Text(
+                text = stringResource(R.string.volume_distribution),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(R.string.daily_tonnage),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(Blue))
-            Text(" Logged  ", color = Muted, fontSize = 11.sp)
-            Text("╌ Forecast", color = Green, fontSize = 11.sp)
+            Box(Modifier.size(Dimens.spacingSmall).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+            Text(
+                text = " ${stringResource(R.string.logged)}  ",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "╌ ${stringResource(R.string.forecast)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary
+            )
         }
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(Dimens.spacingLarge))
     VolumeChart(chart)
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Dimens.paddingSmall))
     Row(Modifier.fillMaxWidth()) {
         chart.labels.forEachIndexed { i, l ->
             val isLast = i == chart.logged.lastIndex
             val isForecast = i == chart.logged.size
             Text(
-                l, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 10.sp,
-                color = when { isForecast -> Green; isLast -> Color.White; else -> Muted },
+                text = l,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelSmall,
+                color = when {
+                    isForecast -> MaterialTheme.colorScheme.tertiary
+                    isLast -> MaterialTheme.colorScheme.onSurface
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 fontWeight = if (isLast || isForecast) FontWeight.Bold else FontWeight.Normal
             )
         }
@@ -307,6 +337,10 @@ private fun ChartCard(chart: ChartData) = CardBox {
 private fun VolumeChart(chart: ChartData) {
     val measurer = rememberTextMeasurer()
     val maxV = ((chart.logged + listOfNotNull(chart.forecast)).maxOrNull() ?: 0.0).let { if (it > 0) it * 1.25 else 1.0 }
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val tertiaryColor = MaterialTheme.colorScheme.tertiary
+    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+    val containerHighColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
     Canvas(Modifier.fillMaxWidth().height(130.dp)) {
         if (chart.logged.isEmpty() || chart.labels.isEmpty()) return@Canvas
@@ -315,62 +349,102 @@ private fun VolumeChart(chart: ChartData) {
 
         val points = chart.logged.mapIndexed { i, v -> pt(i, v) }
 
-        // الخط + التعبئة
         val line = Path().apply { moveTo(points.first().x, points.first().y); points.drop(1).forEach { lineTo(it.x, it.y) } }
         val fill = Path().apply {
             addPath(line)
             lineTo(points.last().x, size.height); lineTo(points.first().x, size.height); close()
         }
-        drawPath(fill, Brush.verticalGradient(listOf(Blue.copy(alpha = 0.30f), Color.Transparent)))
-        drawPath(line, Blue, style = Stroke(width = 3.dp.toPx()))
+        drawPath(fill, Brush.verticalGradient(listOf(primaryColor.copy(alpha = 0.30f), Color.Transparent)))
+        drawPath(line, primaryColor, style = Stroke(width = 3.dp.toPx()))
 
-        // التوقع (خط متقطع أخضر)
         chart.forecast?.let { f ->
             val fp = pt(chart.logged.size, f)
-            drawLine(Green, points.last(), fp, strokeWidth = 2.5.dp.toPx(),
+            drawLine(tertiaryColor, points.last(), fp, strokeWidth = 2.5.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
-            drawCircle(Green, 4.dp.toPx(), fp)
+            drawCircle(tertiaryColor, 4.dp.toPx(), fp)
         }
 
-        // آخر نقطة + tooltip
         val last = points.last()
-        drawCircle(Color.White, 5.dp.toPx(), last)
-        drawCircle(Blue, 5.dp.toPx(), last, style = Stroke(2.dp.toPx()))
+        drawCircle(onSurfaceColor, 5.dp.toPx(), last)
+        drawCircle(primaryColor, 5.dp.toPx(), last, style = Stroke(2.dp.toPx()))
 
-        val layout = measurer.measure("${kg(chart.logged.last())} kg", TextStyle(color = Color.White, fontSize = 10.sp))
+        val layout = measurer.measure("${kg(chart.logged.last())} kg", TextStyle(color = onSurfaceColor, fontSize = 10.sp))
         val w = layout.size.width + 16.dp.toPx()
         val h = layout.size.height + 8.dp.toPx()
         val x = (last.x - w / 2).coerceIn(0f, size.width - w)
         val y = (last.y - h - 10.dp.toPx()).coerceAtLeast(0f)
-        drawRoundRect(Color(0xFF26262B), Offset(x, y), Size(w, h), CornerRadius(6.dp.toPx()))
+        drawRoundRect(containerHighColor, Offset(x, y), Size(w, h), CornerRadius(6.dp.toPx()))
         drawText(layout, topLeft = Offset(x + 8.dp.toPx(), y + 4.dp.toPx()))
     }
 }
 
 @Composable
-private fun MuscleCard(muscles: List<MuscleStat>) = CardBox {
+private fun MuscleCard(muscles: List<MuscleStat>) = AppCard {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
         Column {
-            Text("Muscle progress", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("Weekly adaptive fatigue & load", color = Muted, fontSize = 11.sp)
-        }
-        Text("Capacity", color = Muted, fontSize = 11.sp)
-    }
-    Spacer(Modifier.height(14.dp))
-    muscles.forEach { m ->
-        val pct = m.changePct
-        val color = when { pct == null -> Muted; pct >= 0 -> Green; else -> Red }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(m.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (pct == null) "—" else "${if (pct >= 0) "+" else ""}$pct%", color = color, fontSize = 12.sp)
-        }
-        Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Color(0xFF26262B))) {
-            Box(
-                Modifier.fillMaxWidth(m.progress).fillMaxHeight().clip(RoundedCornerShape(50))
-                    .background(if (pct != null && pct < 0) Gray else Blue)
+            Text(
+                text = stringResource(R.string.muscle_progress),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(R.string.weekly_fatigue),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(Modifier.height(14.dp))
+        Text(
+            text = stringResource(R.string.capacity),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    Spacer(Modifier.height(Dimens.spacingMedium))
+    muscles.forEach { m ->
+        val pct = m.changePct
+        val color = when {
+            pct == null -> MaterialTheme.colorScheme.onSurfaceVariant
+            pct >= 0 -> MaterialTheme.colorScheme.tertiary
+            else -> MaterialTheme.colorScheme.error
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                text = m.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = if (pct == null) "—" else "${if (pct >= 0) "+" else ""}$pct%",
+                color = color,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        Spacer(Modifier.height(Dimens.spacingSmall))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(Dimens.spacingSmall)
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(m.progress)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(50))
+                    .background(if (pct != null && pct < 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+            )
+        }
+        Spacer(Modifier.height(Dimens.spacingMedium))
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun StatsScreenPreview() {
+    IronWillTheme {
+        StatsScreen()
     }
 }
