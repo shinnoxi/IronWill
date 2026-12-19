@@ -1,8 +1,5 @@
 package com.example.ironwill.ui.navigation
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -18,19 +15,22 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.ironwill.R
+import com.example.ironwill.ui.account.AccountScreen
 import com.example.ironwill.ui.auth.LoginScreen
 import com.example.ironwill.ui.auth.SignUpScreen
 import com.example.ironwill.ui.home.HomeScreen
 import com.example.ironwill.ui.home.WorkoutScreen
+import com.example.ironwill.ui.library.LibraryScreen
 import com.example.ironwill.ui.stats.StatsScreen
 
 object Routes {
@@ -45,7 +45,7 @@ object Routes {
 
 private data class BottomNavItem(
     val route: String,
-    val label: String,
+    val labelRes: Int,
     val icon: ImageVector
 )
 
@@ -56,10 +56,10 @@ fun AppNavigation() {
     val currentRoute = navBackStackEntry?.destination?.route
 
     val bottomNavItems = listOf(
-        BottomNavItem(Routes.HOME, "Home", Icons.Default.Home),
-        BottomNavItem(Routes.LIBRARY, "Library", Icons.Default.FitnessCenter),
-        BottomNavItem(Routes.STATS, "Stats", Icons.Default.BarChart),
-        BottomNavItem(Routes.ACCOUNT, "Account", Icons.Default.Person)
+        BottomNavItem(Routes.HOME, R.string.nav_home, Icons.Default.Home),
+        BottomNavItem(Routes.LIBRARY, R.string.nav_library, Icons.Default.FitnessCenter),
+        BottomNavItem(Routes.STATS, R.string.nav_stats, Icons.Default.BarChart),
+        BottomNavItem(Routes.ACCOUNT, R.string.nav_account, Icons.Default.Person)
     )
 
     val showBottomBar = currentRoute !in listOf(Routes.LOGIN, Routes.SIGN_UP)
@@ -74,6 +74,7 @@ fun AppNavigation() {
                 ) {
                     bottomNavItems.forEach { item ->
                         val isSelected = currentRoute == item.route
+                        val label = stringResource(item.labelRes)
                         NavigationBarItem(
                             selected = isSelected,
                             onClick = {
@@ -88,10 +89,10 @@ fun AppNavigation() {
                             icon = {
                                 Icon(
                                     imageVector = item.icon,
-                                    contentDescription = item.label
+                                    contentDescription = label
                                 )
                             },
-                            label = { Text(text = item.label) },
+                            label = { Text(text = label, style = MaterialTheme.typography.labelSmall) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -135,6 +136,7 @@ fun AppNavigation() {
                     }
                 )
             }
+
             composable(Routes.HOME) {
                 HomeScreen(
                     onStartWorkout = {
@@ -155,7 +157,10 @@ fun AppNavigation() {
             }
 
             composable(Routes.LIBRARY) {
-                PlaceholderScreen(title = "Library Screen")
+                LibraryScreen(
+                    onExerciseClick = { _ -> },
+                    onAddExerciseClick = { }
+                )
             }
 
             composable(Routes.STATS) {
@@ -163,24 +168,15 @@ fun AppNavigation() {
             }
 
             composable(Routes.ACCOUNT) {
-                PlaceholderScreen(title = "Account Screen")
+                AccountScreen(
+                    onSignOut = {
+                        navController.navigate(Routes.LOGIN) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    },
+                    onVideoClick = { _ -> }
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(title: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
     }
 }

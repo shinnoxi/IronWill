@@ -20,7 +20,7 @@ data class WorkoutEntity(
 )
 
 @Entity(
-    tableName = "exercises",
+    tableName = "workout_exercises",
     foreignKeys = [
         ForeignKey(
             entity = WorkoutEntity::class,
@@ -31,7 +31,7 @@ data class WorkoutEntity(
     ],
     indices = [Index("workoutId")]
 )
-data class ExerciseEntity(
+data class WorkoutExerciseEntity(
     @PrimaryKey val id: Long,
     val workoutId: Long,
     val name: String,
@@ -46,7 +46,7 @@ data class WorkoutWithExercises(
         parentColumn = "id",
         entityColumn = "workoutId"
     )
-    val exercises: List<ExerciseEntity>
+    val exercises: List<WorkoutExerciseEntity>
 ) {
     fun toDomainModel(): WorkoutSession {
         val domainExercises = exercises.map { ex ->
