@@ -67,9 +67,7 @@ class HomeViewModel : ViewModel() {
         )
     )
 
-    init {
-        WorkoutRepository.seedDemo()
-    }
+
 
     fun startEmptyWorkout(onStart: () -> Unit) {
         ActiveWorkoutManager.startWorkout("Custom Workout")

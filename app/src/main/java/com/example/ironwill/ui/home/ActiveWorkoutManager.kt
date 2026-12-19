@@ -106,12 +106,24 @@ object ActiveWorkoutManager {
     }
 
     fun addExercise(name: String) {
+        addExercise(name, 1, 0)
+    }
+
+    fun addExercise(name: String, setsCount: Int, reps: Int) {
         if (name.isBlank()) return
-        val newEx = ActiveExerciseModel(
+        val count = setsCount.coerceIn(1, 20)
+        val base = System.nanoTime()
+        val sets = (1..count).map { n ->
+            ActiveSet(
+                id = base + n,
+                setNumber = n,
+                reps = if (reps > 0) reps.toString() else ""
+            )
+        }
+        _exercises.value = _exercises.value + ActiveExerciseModel(
             name = name.trim(),
-            sets = listOf(ActiveSet(setNumber = 1))
+            sets = sets
         )
-        _exercises.value = _exercises.value + newEx
     }
 
     fun removeExercise(exerciseId: Long) {
