@@ -10,5 +10,8 @@ data class WorkoutSessionEntity(
     val startedAt: Long,
     val durationMin: Int,
     val customHighlightText: String? = null,
-    val rpeText: String? = null
+    val rpeText: String? = null,
+    val ownerUserId: String? = null,
+    val syncStatus: String = "PENDING",
+    val updatedAt: Long = System.currentTimeMillis()
 )

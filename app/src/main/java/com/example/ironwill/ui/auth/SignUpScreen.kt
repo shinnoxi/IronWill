@@ -10,44 +10,121 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ironwill.IronWillApplication
 import com.example.ironwill.R
+import com.example.ironwill.ui.auth.components.AuthErrorMessage
+import com.example.ironwill.ui.auth.components.AuthLoadingButton
+import com.example.ironwill.ui.auth.components.AuthPasswordField
 import com.example.ironwill.ui.components.AppTextField
-import com.example.ironwill.ui.components.PrimaryButton
 import com.example.ironwill.ui.theme.Dimens
 import com.example.ironwill.ui.theme.IronWillTheme
 
 @Composable
 fun SignUpScreen(
-    onSignUpClick: () -> Unit,
+    onSignUpSuccess: () -> Unit,
+    onSignUpPendingVerification: (email: String) -> Unit,
     onNavigateToLogin: () -> Unit,
-    onGoogleSignUpClick: () -> Unit = {}
+    viewModel: AuthViewModel = viewModel(
+        factory = AuthViewModel.provideFactory(
+            (LocalContext.current.applicationContext as IronWillApplication).container.authRepository
+        )
+    )
+) {
+    val context = LocalContext.current
+    val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(uiState) {
+        when (val state = uiState) {
+            is AuthUiState.Success -> {
+                viewModel.resetUiState()
+                onSignUpSuccess()
+            }
+            is AuthUiState.PendingVerification -> {
+                val email = state.email
+                viewModel.resetUiState()
+                onSignUpPendingVerification(email)
+            }
+            else -> {}
+        }
+    }
+
+    SignUpContent(
+        uiState = uiState,
+        onSignUpClick = viewModel::signUp,
+        onNavigateToLogin = onNavigateToLogin,
+        onGoogleSignUpClick = { viewModel.signInWithGoogle(context) },
+        onClearError = viewModel::resetUiState
+    )
+}
+
+@Composable
+fun SignUpContent(
+    uiState: AuthUiState,
+    onSignUpClick: (String, String, String) -> Unit,
+    onNavigateToLogin: () -> Unit,
+    onGoogleSignUpClick: () -> Unit = {},
+    onClearError: () -> Unit = {}
 ) {
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var passwordVisible by remember { mutableStateOf(false) }
+
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+
+    val emailRequiredText = stringResource(R.string.email_required)
+    val invalidEmailText = stringResource(R.string.invalid_email)
+    val passwordRequiredText = stringResource(R.string.password_required)
+    val passwordLengthText = stringResource(R.string.password_length_error)
+
+    val isLoading = uiState is AuthUiState.Loading
+
+    fun validateAndSubmit() {
+        var isValid = true
+        val trimmedEmail = email.trim()
+
+        if (trimmedEmail.isEmpty()) {
+            emailError = emailRequiredText
+            isValid = false
+        } else if (!trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
+            emailError = invalidEmailText
+            isValid = false
+        } else {
+            emailError = null
+        }
+
+        if (password.isEmpty()) {
+            passwordError = passwordRequiredText
+            isValid = false
+        } else if (password.length < 6) {
+            passwordError = passwordLengthText
+            isValid = false
+        } else {
+            passwordError = null
+        }
+
+        if (isValid) {
+            onSignUpClick(fullName.trim(), trimmedEmail, password)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -94,6 +171,7 @@ fun SignUpScreen(
         // Google sign-up button
         Button(
             onClick = onGoogleSignUpClick,
+            enabled = !isLoading,
             shape = RoundedCornerShape(Dimens.cornerRadiusMedium),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -141,10 +219,19 @@ fun SignUpScreen(
 
         Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
+        // Display Auth Server Error Message if present
+        if (uiState is AuthUiState.Error) {
+            AuthErrorMessage(message = uiState.message)
+            Spacer(modifier = Modifier.height(Dimens.spacingMedium))
+        }
+
         // Full name input
         AppTextField(
             value = fullName,
-            onValueChange = { fullName = it },
+            onValueChange = {
+                fullName = it
+                if (uiState is AuthUiState.Error) onClearError()
+            },
             placeholder = stringResource(R.string.full_name_label),
             leadingIcon = {
                 Icon(imageVector = Icons.Outlined.Person, contentDescription = stringResource(R.string.full_name_label))
@@ -156,34 +243,32 @@ fun SignUpScreen(
         // Email address input
         AppTextField(
             value = email,
-            onValueChange = { email = it },
+            onValueChange = {
+                email = it
+                if (emailError != null) emailError = null
+                if (uiState is AuthUiState.Error) onClearError()
+            },
             placeholder = stringResource(R.string.email_label),
             leadingIcon = {
                 Icon(imageVector = Icons.Outlined.Email, contentDescription = stringResource(R.string.email_label))
-            }
+            },
+            isError = emailError != null,
+            errorMessage = emailError
         )
 
         Spacer(modifier = Modifier.height(Dimens.spacingMedium))
 
         // Password input
-        AppTextField(
+        AuthPasswordField(
             value = password,
-            onValueChange = { password = it },
+            onValueChange = {
+                password = it
+                if (passwordError != null) passwordError = null
+                if (uiState is AuthUiState.Error) onClearError()
+            },
             placeholder = stringResource(R.string.password_placeholder),
-            leadingIcon = {
-                Icon(imageVector = Icons.Outlined.Lock, contentDescription = stringResource(R.string.password_placeholder))
-            },
-            trailingIcon = {
-                val icon = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
-                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation()
+            isError = passwordError != null,
+            errorMessage = passwordError
         )
 
         Spacer(modifier = Modifier.height(Dimens.spacingSmall))
@@ -256,19 +341,11 @@ fun SignUpScreen(
         Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
         // Primary create account button
-        PrimaryButton(onClick = onSignUpClick) {
-            Text(
-                text = stringResource(R.string.create_account_title),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(modifier = Modifier.width(Dimens.spacingSmall))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                modifier = Modifier.size(Dimens.iconSizeSmall)
-            )
-        }
+        AuthLoadingButton(
+            text = stringResource(R.string.create_account_title),
+            onClick = { validateAndSubmit() },
+            isLoading = isLoading
+        )
 
         Spacer(modifier = Modifier.height(Dimens.spacingLarge))
 
@@ -298,6 +375,10 @@ fun SignUpScreen(
 @Composable
 private fun SignUpScreenPreview() {
     IronWillTheme {
-        SignUpScreen(onSignUpClick = {}, onNavigateToLogin = {})
+        SignUpContent(
+            uiState = AuthUiState.Idle,
+            onSignUpClick = { _, _, _ -> },
+            onNavigateToLogin = {}
+        )
     }
 }

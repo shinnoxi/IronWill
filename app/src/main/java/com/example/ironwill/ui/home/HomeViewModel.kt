@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.stateIn
 
 data class ExerciseEntry(
     val id: Long = System.currentTimeMillis(),
+    val exerciseId: String? = null,
     val name: String,
     val weightKg: Float,
     val reps: Int,
@@ -63,9 +64,9 @@ class HomeViewModel(
             muscles = "Chest · Delts · Tris",
             isNextUp = true,
             defaultExercises = listOf(
-                ExerciseEntry(1, "Bench Press", 20f, 10),
-                ExerciseEntry(2, "Incline Dumbbell Press", 12f, 10),
-                ExerciseEntry(3, "Lateral Raises", 6f, 12)
+                ExerciseEntry(1, null, "Bench Press", 20f, 10),
+                ExerciseEntry(2, null, "Incline Dumbbell Press", 12f, 10),
+                ExerciseEntry(3, null, "Lateral Raises", 6f, 12)
             )
         ),
         SavedRoutine(
@@ -74,9 +75,9 @@ class HomeViewModel(
             muscles = "Back · Rear Delts · Bis",
             isNextUp = false,
             defaultExercises = listOf(
-                ExerciseEntry(4, "Lat Pulldown", 30f, 10),
-                ExerciseEntry(5, "Barbell Row", 20f, 10),
-                ExerciseEntry(6, "Bicep Curls", 8f, 12)
+                ExerciseEntry(4, null, "Lat Pulldown", 30f, 10),
+                ExerciseEntry(5, null, "Barbell Row", 20f, 10),
+                ExerciseEntry(6, null, "Bicep Curls", 8f, 12)
             )
         ),
         SavedRoutine(
@@ -85,9 +86,9 @@ class HomeViewModel(
             muscles = "Quads · Hams · Calves",
             isNextUp = false,
             defaultExercises = listOf(
-                ExerciseEntry(7, "Back Squat", 30f, 10),
-                ExerciseEntry(8, "Romanian Deadlift", 25f, 10),
-                ExerciseEntry(9, "Leg Extension", 20f, 12)
+                ExerciseEntry(7, null, "Back Squat", 30f, 10),
+                ExerciseEntry(8, null, "Romanian Deadlift", 25f, 10),
+                ExerciseEntry(9, null, "Leg Extension", 20f, 12)
             )
         )
     )

@@ -30,20 +30,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.example.ironwill.IronWillApplication
 import com.example.ironwill.R
 import com.example.ironwill.data.WorkoutNotificationManager
+import com.example.ironwill.data.worker.WorkoutSyncWorker
 import com.example.ironwill.domain.model.WorkoutSession
 import com.example.ironwill.domain.model.WorkoutSet
 import com.example.ironwill.domain.repository.WorkoutRepository
 import com.example.ironwill.ui.components.AppCard
 import com.example.ironwill.ui.components.AppTextField
-import com.example.ironwill.ui.components.PrimaryButton
 import com.example.ironwill.ui.theme.Dimens
-import com.example.ironwill.ui.theme.IronWillTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -59,6 +57,7 @@ fun WorkoutScreen(
     val scope = rememberCoroutineScope()
     var pendingPhotoUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val photoSavedMsg = stringResource(R.string.workout_photo_saved)
+    val noCompletedSetsMsg = stringResource(R.string.no_completed_sets_error)
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -85,8 +84,7 @@ fun WorkoutScreen(
     val restRemaining by ActiveWorkoutManager.restTimeRemaining.collectAsState()
 
     var showDiscardDialog by remember { mutableStateOf(false) }
-    var showAddExerciseDialog by remember { mutableStateOf(false) }
-    var newExerciseName by remember { mutableStateOf("") }
+    var showAddExerciseBottomSheet by remember { mutableStateOf(false) }
     var isEditingTitle by remember { mutableStateOf(false) }
     var editableTitle by remember { mutableStateOf(title) }
 
@@ -173,35 +171,60 @@ fun WorkoutScreen(
                 actions = {
                     Button(
                         onClick = {
-                            if (exercises.isNotEmpty()) {
-                                scope.launch {
-                                    val durationMin = (elapsedSeconds / 60).coerceAtLeast(1)
-                                    val currentTime = System.currentTimeMillis()
-                                    val session = WorkoutSession(
-                                        id = java.util.UUID.randomUUID().toString(),
-                                        title = title,
-                                        startedAt = currentTime,
-                                        durationMin = durationMin,
-                                        sets = exercises.flatMap { ex ->
-                                            ex.sets.map { set ->
-                                                WorkoutSet(
-                                                    id = java.util.UUID.randomUUID().toString(),
-                                                    exerciseId = null,
-                                                    exerciseName = ex.name,
-                                                    setNumber = set.setNumber,
-                                                    weightKg = set.weightKg.toFloatOrNull() ?: 0f,
-                                                    reps = set.reps.toIntOrNull() ?: 0,
-                                                    isPr = false,
-                                                    createdAt = currentTime
-                                                )
-                                            }
-                                        }
-                                    )
-                                    workoutRepository.insertSession(session)
-                                    ActiveWorkoutManager.clear()
-                                    WorkoutNotificationManager.cancelNotification(context)
-                                    onFinish()
+                            // Filter completed sets with valid weight and reps (>0 reps, >=0 weight)
+                            val completedSetsByExercise = exercises.mapNotNull { ex ->
+                                val validCompletedSets = ex.sets.filter { set ->
+                                    val reps = set.reps.toIntOrNull() ?: 0
+                                    val weight = set.weightKg.toFloatOrNull() ?: 0f
+                                    set.isDone && reps > 0 && weight >= 0f
                                 }
+                                if (validCompletedSets.isNotEmpty()) {
+                                    Pair(ex, validCompletedSets)
+                                } else null
+                            }
+
+                            // Show toast and cancel finish if no set is marked as completed
+                            if (completedSetsByExercise.isEmpty()) {
+                                Toast.makeText(context, noCompletedSetsMsg, Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
+
+                            scope.launch {
+                                val durationMin = (elapsedSeconds / 60).coerceAtLeast(1)
+                                val currentTime = System.currentTimeMillis()
+                                val currentUserId = (context.applicationContext as? IronWillApplication)?.container?.authRepository?.currentUser?.id
+
+                                val workoutSets = completedSetsByExercise.flatMap { (ex, validSets) ->
+                                    validSets.mapIndexed { idx, set ->
+                                        WorkoutSet(
+                                            id = java.util.UUID.randomUUID().toString(),
+                                            exerciseId = ex.exerciseId,
+                                            exerciseName = ex.name,
+                                            setNumber = idx + 1,
+                                            weightKg = set.weightKg.toFloatOrNull() ?: 0f,
+                                            reps = set.reps.toIntOrNull() ?: 0,
+                                            isPr = false,
+                                            createdAt = currentTime
+                                        )
+                                    }
+                                }
+
+                                val session = WorkoutSession(
+                                    id = java.util.UUID.randomUUID().toString(),
+                                    title = title,
+                                    startedAt = currentTime,
+                                    durationMin = durationMin,
+                                    sets = workoutSets,
+                                    ownerUserId = currentUserId,
+                                    syncStatus = "PENDING",
+                                    updatedAt = currentTime
+                                )
+
+                                workoutRepository.insertSession(session)
+                                WorkoutSyncWorker.enqueue(context)
+                                ActiveWorkoutManager.clear()
+                                WorkoutNotificationManager.cancelNotification(context)
+                                onFinish()
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
@@ -363,7 +386,7 @@ fun WorkoutScreen(
 
                 item {
                     Button(
-                        onClick = { showAddExerciseDialog = true },
+                        onClick = { showAddExerciseBottomSheet = true },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(Dimens.buttonHeightStandard),
@@ -411,39 +434,16 @@ fun WorkoutScreen(
             )
         }
 
-        // Add Exercise Dialog
-        if (showAddExerciseDialog) {
-            AlertDialog(
-                onDismissRequest = { showAddExerciseDialog = false },
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                title = { Text(stringResource(R.string.add_exercise), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface) },
-                text = {
-                    AppTextField(
-                        value = newExerciseName,
-                        onValueChange = { newExerciseName = it },
-                        placeholder = "e.g. Bench Press, Squat...",
-                        singleLine = true
+        // Exercise Picker Bottom Sheet (replaces free-text dialog)
+        if (showAddExerciseBottomSheet) {
+            ExercisePickerBottomSheet(
+                onExerciseSelected = { selectedExercise ->
+                    ActiveWorkoutManager.addExercise(
+                        exerciseId = selectedExercise.id,
+                        name = selectedExercise.name
                     )
                 },
-                confirmButton = {
-                    PrimaryButton(
-                        onClick = {
-                            if (newExerciseName.isNotBlank()) {
-                                ActiveWorkoutManager.addExercise(newExerciseName)
-                                newExerciseName = ""
-                                showAddExerciseDialog = false
-                            }
-                        },
-                        modifier = Modifier.width(100.dp)
-                    ) {
-                        Text(stringResource(R.string.add_exercise_desc), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showAddExerciseDialog = false }) {
-                        Text(stringResource(R.string.cancel), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+                onDismiss = { showAddExerciseBottomSheet = false }
             )
         }
     }

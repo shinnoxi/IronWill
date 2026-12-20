@@ -27,7 +27,10 @@ fun WorkoutSessionWithSets.toDomain(): WorkoutSession {
         durationMin = session.durationMin,
         sets = domainSets,
         customHighlightText = session.customHighlightText,
-        rpeText = session.rpeText
+        rpeText = session.rpeText,
+        ownerUserId = session.ownerUserId,
+        syncStatus = session.syncStatus,
+        updatedAt = session.updatedAt
     )
 }
 
@@ -38,7 +41,10 @@ fun WorkoutSession.toEntities(): Pair<WorkoutSessionEntity, List<WorkoutSetEntit
         startedAt = startedAt,
         durationMin = durationMin,
         customHighlightText = customHighlightText,
-        rpeText = rpeText
+        rpeText = rpeText,
+        ownerUserId = ownerUserId,
+        syncStatus = syncStatus,
+        updatedAt = updatedAt
     )
 
     val setEntities = sets.map { set ->
