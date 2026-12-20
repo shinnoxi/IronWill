@@ -15,6 +15,7 @@ data class ActiveSet(
 
 data class ActiveExerciseModel(
     val id: Long = System.nanoTime() + (0..1000).random(),
+    val exerciseId: String? = null,
     val name: String,
     val sets: List<ActiveSet> = listOf(ActiveSet(setNumber = 1))
 )
@@ -45,6 +46,7 @@ object ActiveWorkoutManager {
             _exercises.value = initialExercises.mapIndexed { idx, ex ->
                 ActiveExerciseModel(
                     id = System.nanoTime() + idx,
+                    exerciseId = ex.exerciseId,
                     name = ex.name,
                     sets = listOf(
                         ActiveSet(
@@ -105,9 +107,10 @@ object ActiveWorkoutManager {
         }
     }
 
-    fun addExercise(name: String) {
+    fun addExercise(exerciseId: String? = null, name: String) {
         if (name.isBlank()) return
         val newEx = ActiveExerciseModel(
+            exerciseId = exerciseId,
             name = name.trim(),
             sets = listOf(ActiveSet(setNumber = 1))
         )

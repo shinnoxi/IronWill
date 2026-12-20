@@ -28,6 +28,13 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_sessions WHERE id = :id")
     suspend fun getSessionById(id: String): WorkoutSessionWithSets?
 
+    @Transaction
+    @Query("SELECT * FROM workout_sessions WHERE syncStatus = 'PENDING' AND (ownerUserId = :ownerUserId OR (ownerUserId IS NULL AND :ownerUserId IS NOT NULL))")
+    suspend fun getPendingSessionsForUser(ownerUserId: String): List<WorkoutSessionWithSets>
+
+    @Query("UPDATE workout_sessions SET syncStatus = :syncStatus, updatedAt = :updatedAt WHERE id = :sessionId")
+    suspend fun updateSyncStatus(sessionId: String, syncStatus: String, updatedAt: Long = System.currentTimeMillis())
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: WorkoutSessionEntity)
 

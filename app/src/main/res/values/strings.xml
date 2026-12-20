@@ -35,6 +35,15 @@
     <string name="password_required">Password is required</string>
     <string name="password_length_error">Password must be at least 6 characters</string>
 
+    <!-- Verify Email Screen -->
+    <string name="verify_email_title">Verify your email</string>
+    <string name="verify_email_subtitle">We\'ve sent a confirmation link to %1$s. Please check your inbox and confirm your email to activate your account.</string>
+    <string name="resend_email">Resend verification email</string>
+    <string name="resend_cooldown">Resend in %1$ds</string>
+    <string name="continue_to_login">Continue to Login</string>
+    <string name="change_email">Use a different email</string>
+    <string name="verification_email_sent">Verification email sent successfully!</string>
+
     <!-- Home Screen -->
     <string name="home_title">Home</string>
     <string name="week_of_block_format">WEEK %1$d OF BLOCK</string>
@@ -72,6 +81,8 @@
     <string name="quick_rest">Quick Rest:</string>
     <string name="skip_rest">Skip Rest</string>
     <string name="add_exercise">Add Exercise</string>
+    <string name="select_exercise_title">Select Exercise</string>
+    <string name="no_completed_sets_error">No completed sets to save. Please complete at least one set before finishing.</string>
     <string name="discard_workout_title">Discard Workout?</string>
     <string name="discard_workout_message">Are you sure you want to discard this workout? All progress will be lost.</string>
     <string name="cancel">Cancel</string>
