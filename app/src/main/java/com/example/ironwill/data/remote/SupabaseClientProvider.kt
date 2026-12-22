@@ -15,8 +15,8 @@ object SupabaseClientProvider {
             supabaseKey = BuildConfig.SUPABASE_ANON_KEY
         ) {
             httpEngine = Android.create()
-            install(Auth)
-            install(Postgrest)
+            install(Auth) // Install Auth to handle authentication
+            install(Postgrest) // Install Postgrest to handle database operations
         }
     }
 }

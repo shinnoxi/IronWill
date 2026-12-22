@@ -9,10 +9,12 @@ import com.example.ironwill.domain.model.AuthState
 import com.example.ironwill.domain.repository.AuthRepository
 import com.example.ironwill.domain.usecase.ObserveAuthStateUseCase
 import com.example.ironwill.domain.usecase.ResendVerificationEmailUseCase
+import com.example.ironwill.domain.usecase.ResetPasswordUseCase
 import com.example.ironwill.domain.usecase.SignInWithEmailUseCase
 import com.example.ironwill.domain.usecase.SignInWithGoogleUseCase
 import com.example.ironwill.domain.usecase.SignOutUseCase
 import com.example.ironwill.domain.usecase.SignUpWithEmailUseCase
+import com.example.ironwill.domain.usecase.VerifyEmailOtpUseCase
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,6 +27,8 @@ class AuthViewModel(
     private val signInWithEmailUseCase: SignInWithEmailUseCase,
     private val signUpWithEmailUseCase: SignUpWithEmailUseCase,
     private val resendVerificationEmailUseCase: ResendVerificationEmailUseCase,
+    private val verifyEmailOtpUseCase: VerifyEmailOtpUseCase,
+    private val resetPasswordUseCase: ResetPasswordUseCase,
     private val signInWithGoogleUseCase: SignInWithGoogleUseCase,
     private val signOutUseCase: SignOutUseCase,
     private val observeAuthStateUseCase: ObserveAuthStateUseCase
@@ -64,6 +68,7 @@ class AuthViewModel(
                     if (authState.value is AuthState.Authenticated) {
                         _uiState.value = AuthUiState.Success()
                     } else {
+                        _verifyEmailUiState.value = VerifyEmailUiState()
                         _uiState.value = AuthUiState.PendingVerification(email.trim())
                     }
                 },
@@ -135,6 +140,36 @@ class AuthViewModel(
         }
     }
 
+    fun verifyEmailOtp(email: String, code: String, onVerified: () -> Unit) {
+        if (_verifyEmailUiState.value.isLoading) return
+        viewModelScope.launch {
+            _verifyEmailUiState.value = _verifyEmailUiState.value.copy(
+                isLoading = true,
+                errorMessage = null,
+                feedbackMessage = null
+            )
+            verifyEmailOtpUseCase(email, code).fold(
+                onSuccess = {
+                    _verifyEmailUiState.value = _verifyEmailUiState.value.copy(isLoading = false)
+                    onVerified()
+                },
+                onFailure = { error ->
+                    _verifyEmailUiState.value = _verifyEmailUiState.value.copy(
+                        isLoading = false,
+                        errorMessage = error.message ?: "Invalid or expired verification code."
+                    )
+                }
+            )
+        }
+    }
+
+    fun resetPassword(email: String, onResult: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val result = resetPasswordUseCase(email)
+            onResult(result)
+        }
+    }
+
     fun signOut() {
         viewModelScope.launch {
             signOutUseCase()
@@ -154,6 +189,8 @@ class AuthViewModel(
                         signInWithEmailUseCase = SignInWithEmailUseCase(authRepository),
                         signUpWithEmailUseCase = SignUpWithEmailUseCase(authRepository),
                         resendVerificationEmailUseCase = ResendVerificationEmailUseCase(authRepository),
+                        verifyEmailOtpUseCase = VerifyEmailOtpUseCase(authRepository),
+                        resetPasswordUseCase = ResetPasswordUseCase(authRepository),
                         signInWithGoogleUseCase = SignInWithGoogleUseCase(authRepository),
                         signOutUseCase = SignOutUseCase(authRepository),
                         observeAuthStateUseCase = ObserveAuthStateUseCase(authRepository)

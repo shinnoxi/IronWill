@@ -5,6 +5,8 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.ironwill.BuildConfig
 import com.example.ironwill.data.remote.SupabaseClientProvider
 import com.example.ironwill.domain.model.AuthState
@@ -19,10 +21,13 @@ import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.auth.user.UserInfo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.security.MessageDigest
+import java.util.UUID
 
 class AuthRepositoryImpl(
     private val auth: Auth = SupabaseClientProvider.client.auth
@@ -32,13 +37,7 @@ class AuthRepositoryImpl(
         when (status) {
             is SessionStatus.Authenticated -> {
                 val userInfo = status.session.user
-                AuthState.Authenticated(
-                    User(
-                        id = userInfo?.id ?: "",
-                        email = userInfo?.email ?: "",
-                        fullName = userInfo?.userMetadata?.get("full_name")?.toString()?.replace("\"", "")
-                    )
-                )
+                AuthState.Authenticated(extractUserFromMetadata(userInfo))
             }
             is SessionStatus.Initializing -> AuthState.Loading
             else -> AuthState.Unauthenticated
@@ -48,11 +47,7 @@ class AuthRepositoryImpl(
     override val currentUser: User?
         get() {
             val userInfo = auth.currentUserOrNull() ?: return null
-            return User(
-                id = userInfo.id,
-                email = userInfo.email ?: "",
-                fullName = userInfo.userMetadata?.get("full_name")?.toString()?.replace("\"", "")
-            )
+            return extractUserFromMetadata(userInfo)
         }
 
     override suspend fun signInWithEmail(email: String, password: String): Result<User> {
@@ -95,6 +90,47 @@ class AuthRepositoryImpl(
         }
     }
 
+    override suspend fun verifyEmailOtp(email: String, code: String): Result<Unit> {
+        return try {
+            val sanitizedCode = code.replace(" ", "").replace("-", "").replace("\n", "").replace("\r", "").trim()
+            auth.verifyEmailOtp(
+                type = OtpType.Email.SIGNUP,
+                email = email.trim(),
+                token = sanitizedCode
+            )
+            // Sign out after confirming so the user logs in explicitly on the Login screen
+            try {
+                auth.signOut()
+            } catch (_: Exception) { }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(mapAuthException(e))
+        }
+    }
+
+    override suspend fun resetPassword(email: String): Result<Unit> {
+        return try {
+            auth.resetPasswordForEmail(
+                email = email.trim(),
+                redirectUrl = "ironwill://reset-password"
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(mapAuthException(e))
+        }
+    }
+
+    override suspend fun updatePassword(newPassword: String): Result<Unit> {
+        return try {
+            auth.updateUser {
+                password = newPassword
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(mapAuthException(e))
+        }
+    }
+
     override suspend fun signInWithGoogle(context: Context): Result<User> {
         val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
         if (clientId.isBlank() || clientId == "your_google_web_client_id_here") {
@@ -104,10 +140,16 @@ class AuthRepositoryImpl(
         }
 
         return try {
+            val rawNonce = UUID.randomUUID().toString()
+            val hashedNonce = MessageDigest.getInstance("SHA-256")
+                .digest(rawNonce.toByteArray())
+                .joinToString("") { "%02x".format(it) }
+
             val googleIdOption = GetGoogleIdOption.Builder()
                 .setFilterByAuthorizedAccounts(false)
                 .setServerClientId(clientId)
                 .setAutoSelectEnabled(false)
+                .setNonce(hashedNonce)
                 .build()
 
             val request = GetCredentialRequest.Builder()
@@ -125,6 +167,7 @@ class AuthRepositoryImpl(
                 auth.signInWith(IDToken) {
                     this.idToken = idToken
                     this.provider = Google
+                    this.nonce = rawNonce
                 }
 
                 val user = currentUser ?: return Result.failure(IllegalStateException("User profile not found after Google Sign-In"))
@@ -134,6 +177,14 @@ class AuthRepositoryImpl(
             }
         } catch (e: GetCredentialCancellationException) {
             Result.failure(Exception("Google Sign-In was cancelled."))
+        } catch (e: NoCredentialException) {
+            Result.failure(
+                IllegalStateException("No Google account found on this device. Please sign in to a Google account in device Settings and try again.")
+            )
+        } catch (e: GetCredentialException) {
+            Result.failure(
+                IllegalStateException(e.message ?: "Google Sign-In failed. Check your Google Web Client ID and SHA-1 configuration.")
+            )
         } catch (e: Exception) {
             Result.failure(mapAuthException(e))
         }
@@ -148,15 +199,37 @@ class AuthRepositoryImpl(
         }
     }
 
+    private fun extractUserFromMetadata(userInfo: UserInfo?): User {
+        if (userInfo == null) return User(id = "", email = "")
+        val metadata = userInfo.userMetadata
+        val name = metadata?.get("full_name")?.toString()?.replace("\"", "")
+            ?: metadata?.get("name")?.toString()?.replace("\"", "")
+        val avatar = metadata?.get("avatar_url")?.toString()?.replace("\"", "")
+            ?: metadata?.get("picture")?.toString()?.replace("\"", "")
+
+        return User(
+            id = userInfo.id,
+            email = userInfo.email ?: "",
+            fullName = name?.takeIf { it.isNotBlank() && it != "null" },
+            avatarUrl = avatar?.takeIf { it.isNotBlank() && it != "null" }
+        )
+    }
+
     private fun mapAuthException(e: Exception): Exception {
         val message = e.message?.lowercase() ?: ""
         return when {
+            message.contains("otp_expired") || message.contains("token_expired") || message.contains("expired") || message.contains("invalid token") ->
+                IllegalArgumentException("Verification code has expired or is invalid. Please request a new one.")
             message.contains("invalid login credentials") || message.contains("email not confirmed") ->
                 IllegalArgumentException("Invalid email/password or email is not confirmed.")
             message.contains("user already registered") ->
                 IllegalArgumentException("An account with this email already exists.")
-            message.contains("rate limit") || message.contains("security purposes") || message.contains("seconds") ->
+            message.contains("email rate limit") || message.contains("over_email_send_rate_limit") ->
+                IllegalStateException("Email send limit reached on Supabase. Please wait or configure custom SMTP in Supabase.")
+            message.contains("security purposes") || message.contains("once every") ->
                 IllegalStateException("For security purposes, you can only request this once every 60 seconds.")
+            message.contains("rate limit") ->
+                IllegalStateException(e.message ?: "Too many requests. Please wait a moment and try again.")
             message.contains("network") || message.contains("connect") ->
                 IllegalStateException("Network error. Please check your connection.")
             else -> Exception(e.message ?: "Authentication operation failed. Please try again.")

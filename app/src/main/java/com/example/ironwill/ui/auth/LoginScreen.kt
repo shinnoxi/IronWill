@@ -1,5 +1,6 @@
 package com.example.ironwill.ui.auth
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,6 +44,7 @@ fun LoginScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    var showForgotPasswordDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState) {
         if (uiState is AuthUiState.Success) {
@@ -53,11 +55,107 @@ fun LoginScreen(
 
     LoginContent(
         uiState = uiState,
-        onSignInClick = viewModel::signIn,
+        onSignInClick = { email, password -> viewModel.signIn(email, password, context) },
         onNavigateToSignUp = onNavigateToSignUp,
         onGoogleSignInClick = { viewModel.signInWithGoogle(context) },
-        onForgotPasswordClick = onForgotPasswordClick,
+        onForgotPasswordClick = {
+            showForgotPasswordDialog = true
+            onForgotPasswordClick()
+        },
         onClearError = viewModel::resetUiState
+    )
+
+    if (showForgotPasswordDialog) {
+        ForgotPasswordDialog(
+            onSendReset = { targetEmail, onComplete ->
+                viewModel.resetPassword(targetEmail) { result ->
+                    result.onSuccess {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.reset_password_sent),
+                            Toast.LENGTH_LONG
+                        ).show()
+                        showForgotPasswordDialog = false
+                    }.onFailure { err ->
+                        onComplete(err.message ?: "Failed to send reset link")
+                    }
+                }
+            },
+            onDismiss = { showForgotPasswordDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun ForgotPasswordDialog(
+    onSendReset: (email: String, onError: (String) -> Unit) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var resetEmail by remember { mutableStateOf("") }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var isSending by remember { mutableStateOf(false) }
+
+    val emailRequiredText = stringResource(R.string.email_required)
+    val invalidEmailText = stringResource(R.string.invalid_email)
+
+    AlertDialog(
+        onDismissRequest = { if (!isSending) onDismiss() },
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        title = {
+            Text(
+                text = stringResource(R.string.reset_password_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium)) {
+                Text(
+                    text = stringResource(R.string.reset_password_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                AppTextField(
+                    value = resetEmail,
+                    onValueChange = {
+                        resetEmail = it
+                        if (errorText != null) errorText = null
+                    },
+                    placeholder = stringResource(R.string.email_placeholder),
+                    label = stringResource(R.string.email_label),
+                    isError = errorText != null,
+                    errorMessage = errorText,
+                    singleLine = true
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isSending,
+                onClick = {
+                    val trimmed = resetEmail.trim()
+                    if (trimmed.isEmpty()) {
+                        errorText = emailRequiredText
+                    } else if (!trimmed.contains("@") || !trimmed.contains(".")) {
+                        errorText = invalidEmailText
+                    } else {
+                        isSending = true
+                        onSendReset(trimmed) { msg ->
+                            isSending = false
+                            errorText = msg
+                        }
+                    }
+                }
+            ) {
+                Text(stringResource(R.string.send_reset_link))
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !isSending, onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
     )
 }
 
@@ -111,7 +209,7 @@ fun LoginContent(
             onSignInClick(trimmedEmail, password)
         }
     }
-
+      //center the content
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -129,9 +227,8 @@ fun LoginContent(
                 .size(Dimens.iconSizeExtraLarge)
                 .clip(RoundedCornerShape(Dimens.cornerRadiusMedium))
         )
-
+        // space between logo and other content
         Spacer(modifier = Modifier.height(Dimens.spacingLarge))
-
         // App name with active green dot
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -269,7 +366,7 @@ fun LoginContent(
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier
-                    .clickable { onForgotPasswordClick() }
+                    .clickable { onForgotPasswordClick() } // no navigation
                     .padding(vertical = Dimens.spacingExtraSmall)
             )
         }

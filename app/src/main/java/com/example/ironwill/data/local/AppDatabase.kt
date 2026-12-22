@@ -13,15 +13,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ExerciseEntity::class,
         ExerciseMuscleEntity::class,
         WorkoutSessionEntity::class,
-        WorkoutSetEntity::class
+        WorkoutSetEntity::class,
+        WorkoutVideoEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(ExerciseConverters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun exerciseDao(): ExerciseDao
     abstract fun workoutDao(): WorkoutDao
+    abstract fun workoutVideoDao(): WorkoutVideoDao
 
     companion object {
         @Volatile
@@ -35,6 +37,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `workout_videos` (
+                        `id` TEXT NOT NULL,
+                        `exerciseName` TEXT NOT NULL,
+                        `videoUri` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `ownerUserId` TEXT DEFAULT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        } // databse migration from 4 to 5 on local device
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -42,7 +61,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "ironwill_app_database"
                 )
-                .addMigrations(MIGRATION_3_4)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
                 .build()
                 INSTANCE = instance
                 instance

@@ -54,4 +54,9 @@ interface ExerciseDao {
             insertMuscles(muscles)
         }
     }
+
+    @Transaction
+    suspend fun insertCustomExercise(exercise: ExerciseEntity, muscles: List<ExerciseMuscleEntity>) {
+        insertExerciseWithMuscles(exercise, muscles)
+    }
 }

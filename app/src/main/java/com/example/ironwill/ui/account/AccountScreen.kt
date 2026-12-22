@@ -1,5 +1,10 @@
 package com.example.ironwill.ui.account
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,12 +17,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import com.example.ironwill.IronWillApplication
 import com.example.ironwill.R
-import com.example.ironwill.domain.model.UserSettings
 import com.example.ironwill.domain.model.WeightUnit
 import com.example.ironwill.ui.components.*
 import com.example.ironwill.ui.theme.Dimens
@@ -30,8 +38,15 @@ private val REST_TIMER_OPTIONS = listOf(60, 90, 120, 180)
 fun AccountScreen(
     onSignOut: () -> Unit = {},
     onVideoClick: (WorkoutVideoUi) -> Unit = {},
-    viewModel: AccountViewModel = viewModel(factory = AccountViewModel.provideFactory())
+    viewModel: AccountViewModel = viewModel(
+        factory = AccountViewModel.provideFactory(
+            repository = (LocalContext.current.applicationContext as IronWillApplication).container.settingsRepository,
+            authRepository = (LocalContext.current.applicationContext as IronWillApplication).container.authRepository,
+            workoutVideoRepository = (LocalContext.current.applicationContext as IronWillApplication).container.workoutVideoRepository
+        )
+    )
 ) {
+    val context = LocalContext.current
     val state by viewModel.state.collectAsState()
 
     AccountContent(
@@ -40,8 +55,40 @@ fun AccountScreen(
         onRestTimerChanged = viewModel::onRestTimerChanged,
         onNotificationsToggled = viewModel::onNotificationsToggled,
         onSignOut = onSignOut,
-        onVideoClick = onVideoClick
+        onVideoClick = { video ->
+            openWorkoutVideo(context, video)
+            onVideoClick(video)
+        }
     )
+}
+
+private fun openWorkoutVideo(context: Context, video: WorkoutVideoUi) {
+    if (video.videoUri.isBlank()) {
+        Toast.makeText(context, context.getString(R.string.video_file_missing), Toast.LENGTH_SHORT).show()
+        return
+    }
+    val uri = Uri.parse(video.videoUri)
+    val isReadable = try {
+        context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
+    } catch (_: Exception) {
+        false
+    }
+    if (!isReadable) {
+        Toast.makeText(context, context.getString(R.string.video_file_missing), Toast.LENGTH_SHORT).show()
+        return
+    }
+
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, "video/*")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, context.getString(R.string.no_video_player_found), Toast.LENGTH_SHORT).show()
+    } catch (_: Exception) {
+        Toast.makeText(context, context.getString(R.string.video_file_missing), Toast.LENGTH_SHORT).show()
+    }
 }
 
 @Composable
@@ -86,12 +133,21 @@ fun AccountContent(
                                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(Dimens.iconSizeLarge)
-                            )
+                            if (!state.userAvatarUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = state.userAvatarUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.Person,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(Dimens.iconSizeLarge)
+                                )
+                            }
                         }
                         Column {
                             Text(
@@ -100,11 +156,13 @@ fun AccountContent(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Text(
-                                text = state.userEmail,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (state.userEmail.isNotBlank()) {
+                                Text(
+                                    text = state.userEmail,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -222,27 +280,12 @@ private fun AccountContentPreview() {
     IronWillTheme {
         AccountContent(
             state = AccountUiState(
+                userDisplayName = "Alex Morgan",
+                userEmail = "alex.morgan@example.com",
                 workoutVideos = listOf(
                     WorkoutVideoUi("1", "Bench Press Form Check", "Yesterday, 4:30 PM"),
                     WorkoutVideoUi("2", "Squat 100kg Heavy Set", "3 days ago")
                 )
-            ),
-            onWeightUnitChanged = {},
-            onRestTimerChanged = {},
-            onNotificationsToggled = {},
-            onSignOut = {},
-            onVideoClick = {}
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun AccountContentEmptyPreview() {
-    IronWillTheme {
-        AccountContent(
-            state = AccountUiState(
-                workoutVideos = emptyList()
             ),
             onWeightUnitChanged = {},
             onRestTimerChanged = {},

@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class SupabaseWorkoutSessionDto(
     val id: String,
+    @SerialName("user_id") val userId: String? = null,
     val title: String,
     @SerialName("started_at") val startedAt: String,
     @SerialName("duration_min") val durationMin: Int,

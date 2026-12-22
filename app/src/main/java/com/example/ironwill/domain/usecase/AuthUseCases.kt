@@ -21,6 +21,16 @@ class ResendVerificationEmailUseCase(private val repository: AuthRepository) {
         repository.resendVerificationEmail(email)
 }
 
+class VerifyEmailOtpUseCase(private val repository: AuthRepository) {
+    suspend operator fun invoke(email: String, code: String): Result<Unit> =
+        repository.verifyEmailOtp(email, code)
+}
+
+class ResetPasswordUseCase(private val repository: AuthRepository) {
+    suspend operator fun invoke(email: String): Result<Unit> =
+        repository.resetPassword(email)
+}
+
 class SignInWithGoogleUseCase(private val repository: AuthRepository) {
     suspend operator fun invoke(context: Context): Result<User> =
         repository.signInWithGoogle(context)
