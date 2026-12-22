@@ -51,6 +51,7 @@ import com.example.ironwill.ui.auth.LoginScreen
 import com.example.ironwill.ui.auth.SignUpScreen
 import com.example.ironwill.ui.auth.VerifyEmailScreen
 import com.example.ironwill.ui.auth.components.AuthPasswordField
+import com.example.ironwill.ui.auth.components.evaluatePasswordStrength
 import com.example.ironwill.ui.components.LoadingState
 import com.example.ironwill.ui.home.HomeScreen
 import com.example.ironwill.ui.home.WorkoutScreen
@@ -279,7 +280,9 @@ private fun SetNewPasswordDialog(
     var errorText by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
 
-    val passwordLengthText = stringResource(R.string.password_length_error)
+    val passwordLengthText = stringResource(R.string.password_strong_length_error)
+    val passwordLetterText = stringResource(R.string.password_letter_error)
+    val passwordSymbolText = stringResource(R.string.password_symbol_error)
     val passwordsMismatchText = stringResource(R.string.passwords_do_not_match)
     val successText = stringResource(R.string.password_updated_success)
 
@@ -320,8 +323,11 @@ private fun SetNewPasswordDialog(
             Button(
                 enabled = !isSaving,
                 onClick = {
+                    val strength = evaluatePasswordStrength(newPassword)
                     when {
-                        newPassword.length < 6 -> errorText = passwordLengthText
+                        !strength.hasMinLength -> errorText = passwordLengthText
+                        !strength.hasLetter -> errorText = passwordLetterText
+                        !strength.hasSymbol -> errorText = passwordSymbolText
                         newPassword != confirmPassword -> errorText = passwordsMismatchText
                         else -> {
                             isSaving = true

@@ -31,6 +31,7 @@ create index if not exists idx_workout_sets_session_id on public.workout_sets(se
 alter table public.workout_sessions enable row level security;
 alter table public.workout_sets enable row level security;
 
+
 -- Policies for workout_sessions
 drop policy if exists "Users can manage own workout sessions" on public.workout_sessions;
 create policy "Users can manage own workout sessions"

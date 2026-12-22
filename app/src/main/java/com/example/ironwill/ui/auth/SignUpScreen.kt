@@ -33,6 +33,7 @@ import com.example.ironwill.R
 import com.example.ironwill.ui.auth.components.AuthErrorMessage
 import com.example.ironwill.ui.auth.components.AuthLoadingButton
 import com.example.ironwill.ui.auth.components.AuthPasswordField
+import com.example.ironwill.ui.auth.components.evaluatePasswordStrength
 import com.example.ironwill.ui.components.AppTextField
 import com.example.ironwill.ui.theme.Dimens
 import com.example.ironwill.ui.theme.IronWillTheme
@@ -95,11 +96,14 @@ fun SignUpContent(
     val emailRequiredText = stringResource(R.string.email_required)
     val invalidEmailText = stringResource(R.string.invalid_email)
     val passwordRequiredText = stringResource(R.string.password_required)
-    val passwordLengthText = stringResource(R.string.password_length_error)
+    val passwordLengthText = stringResource(R.string.password_strong_length_error)
+    val passwordLetterText = stringResource(R.string.password_letter_error)
+    val passwordSymbolText = stringResource(R.string.password_symbol_error)
     val confirmPasswordRequiredText = stringResource(R.string.confirm_password_required)
     val passwordsDoNotMatchText = stringResource(R.string.passwords_do_not_match)
 
     val isLoading = uiState is AuthUiState.Loading
+    val passwordStrength = evaluatePasswordStrength(password)
 
     fun validateAndSubmit() {
         var isValid = true
@@ -115,14 +119,27 @@ fun SignUpContent(
             emailError = null
         }
 
-        if (password.isEmpty()) {
-            passwordError = passwordRequiredText
-            isValid = false
-        } else if (password.length < 6) {
-            passwordError = passwordLengthText
-            isValid = false
-        } else {
-            passwordError = null
+        val strength = evaluatePasswordStrength(password)
+        when {
+            password.isEmpty() -> {
+                passwordError = passwordRequiredText
+                isValid = false
+            }
+            !strength.hasMinLength -> {
+                passwordError = passwordLengthText
+                isValid = false
+            }
+            !strength.hasLetter -> {
+                passwordError = passwordLetterText
+                isValid = false
+            }
+            !strength.hasSymbol -> {
+                passwordError = passwordSymbolText
+                isValid = false
+            }
+            else -> {
+                passwordError = null
+            }
         }
 
         if (confirmPassword.isEmpty()) {
@@ -324,16 +341,17 @@ fun SignUpContent(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingExtraSmall)) {
-                val isStrong = password.length >= 8
-                repeat(3) {
+                repeat(3) { index ->
+                    val dotColor = when {
+                        passwordStrength.isStrong -> MaterialTheme.colorScheme.tertiary
+                        index < passwordStrength.metCount -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    }
                     Box(
                         modifier = Modifier
                             .size(Dimens.spacingSmall)
                             .clip(CircleShape)
-                            .background(
-                                if (isStrong) MaterialTheme.colorScheme.tertiary
-                                else MaterialTheme.colorScheme.surfaceContainerHighest
-                            )
+                            .background(dotColor)
                     )
                 }
             }

@@ -24,7 +24,7 @@
     <string name="create_account_title">Create your account</string>
     <string name="signup_subtitle">Start tracking your progress</string>
     <string name="full_name_label">Full name</string>
-    <string name="password_hint">At least 8 characters</string>
+    <string name="password_hint">8+ chars, with letters &amp; symbols (e.g. !@#$)</string>
     <string name="terms_prefix">By signing up you agree to the </string>
     <string name="terms_link">Terms</string>
     <string name="terms_and"> and </string>
@@ -34,6 +34,9 @@
     <string name="invalid_email">Please enter a valid email address</string>
     <string name="password_required">Password is required</string>
     <string name="password_length_error">Password must be at least 6 characters</string>
+    <string name="password_strong_length_error">Password must be at least 8 characters</string>
+    <string name="password_letter_error">Password must include at least one letter</string>
+    <string name="password_symbol_error">Password must include at least one symbol (e.g. !@#$%)</string>
     <string name="confirm_password_placeholder">Confirm password</string>
     <string name="confirm_password_required">Please confirm your password</string>
     <string name="passwords_do_not_match">Passwords do not match</string>
