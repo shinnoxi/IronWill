@@ -188,9 +188,9 @@ git clone https://github.com/shinnoxi/IronWill.git
 
 **2. Configure `local.properties`** in the project root (git-ignored):
 ```properties
-SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
-SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
-GOOGLE_WEB_CLIENT_ID=YOUR_GOOGLE_WEB_CLIENT_ID
+SUPABASE_URL=https://PROJECT-REF.supabase.co
+SUPABASE_ANON_KEY=SUPABASE_PUBLISHABLE_KEY
+GOOGLE_WEB_CLIENT_ID=GOOGLE_WEB_CLIENT_ID
 ```
 Use the **publishable** key (`sb_publishable_...`). Never commit a `secret` or `service_role` key to the repository.
 
