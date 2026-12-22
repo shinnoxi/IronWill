@@ -26,6 +26,24 @@ import com.example.ironwill.ui.components.PrimaryButton
 import com.example.ironwill.ui.theme.Dimens
 import com.example.ironwill.ui.theme.IronWillTheme
 
+data class PasswordStrength(
+    val hasMinLength: Boolean,
+    val hasLetter: Boolean,
+    val hasSymbol: Boolean
+) {
+    val metCount: Int
+        get() = listOf(hasMinLength, hasLetter, hasSymbol).count { it }
+
+    val isStrong: Boolean
+        get() = hasMinLength && hasLetter && hasSymbol
+}
+
+fun evaluatePasswordStrength(password: String): PasswordStrength = PasswordStrength(
+    hasMinLength = password.length >= 8,
+    hasLetter = password.any { it.isLetter() },
+    hasSymbol = password.any { !it.isLetterOrDigit() && !it.isWhitespace() }
+)
+
 @Composable
 fun AuthPasswordField(
     value: String,
