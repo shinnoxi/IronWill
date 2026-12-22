@@ -38,10 +38,11 @@ class MainActivity : ComponentActivity() {
 
     private fun handleDeepLinkIntent(intent: Intent?) {
         if (intent == null) return
-        SupabaseClientProvider.client.handleDeeplinks(intent)
         val data = intent.data
         if (data?.scheme == "ironwill" && data.host == "reset-password") {
+            // Lock UI to password-reset flow immediately before the session import emits Authenticated
             isPasswordResetPending = true
+            SupabaseClientProvider.client.handleDeeplinks(intent)
         }
     }
 }

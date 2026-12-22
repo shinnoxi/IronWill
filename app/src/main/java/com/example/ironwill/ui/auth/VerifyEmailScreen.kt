@@ -189,8 +189,8 @@ fun VerifyEmailContent(
                     onVerifyCodeClick(sanitizedCode)
                 }
             },
-            isLoading = verifyUiState.isLoading,
-            enabled = !verifyUiState.isLoading
+            isLoading = verifyUiState.isVerifying,
+            enabled = !verifyUiState.isBusy
         )
 
         Spacer(modifier = Modifier.height(Dimens.spacingMedium))
@@ -202,8 +202,8 @@ fun VerifyEmailContent(
                 stringResource(R.string.resend_email)
             },
             onClick = onResendClick,
-            isLoading = verifyUiState.isLoading,
-            enabled = (verifyUiState.cooldownSeconds == 0) && !verifyUiState.isLoading
+            isLoading = verifyUiState.isResending,
+            enabled = (verifyUiState.cooldownSeconds == 0) && !verifyUiState.isBusy
         )
 
         Spacer(modifier = Modifier.height(Dimens.spacingMedium))

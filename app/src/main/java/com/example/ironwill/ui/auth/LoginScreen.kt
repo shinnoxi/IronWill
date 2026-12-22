@@ -1,5 +1,6 @@
 package com.example.ironwill.ui.auth
 
+import android.util.Patterns
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -137,7 +138,7 @@ private fun ForgotPasswordDialog(
                     val trimmed = resetEmail.trim()
                     if (trimmed.isEmpty()) {
                         errorText = emailRequiredText
-                    } else if (!trimmed.contains("@") || !trimmed.contains(".")) {
+                    } else if (!Patterns.EMAIL_ADDRESS.matcher(trimmed).matches()) {
                         errorText = invalidEmailText
                     } else {
                         isSending = true
@@ -188,7 +189,7 @@ fun LoginContent(
         if (trimmedEmail.isEmpty()) {
             emailError = emailRequiredText
             isValid = false
-        } else if (!trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
+        } else if (!Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches()) {
             emailError = invalidEmailText
             isValid = false
         } else {

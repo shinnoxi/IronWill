@@ -51,7 +51,7 @@
 
     <!-- Verify Email Screen -->
     <string name="verify_email_title">Verify your email</string>
-    <string name="verify_email_subtitle">We\'ve sent a confirmation link to %1$s. Please check your inbox and confirm your email to activate your account.</string>
+    <string name="verify_email_subtitle">We\'ve sent an 8-digit verification code to %1$s. Please check your inbox and enter it below to activate your account.</string>
     <string name="resend_email">Resend verification email</string>
     <string name="resend_cooldown">Resend in %1$ds</string>
     <string name="continue_to_login">Continue to Login</string>

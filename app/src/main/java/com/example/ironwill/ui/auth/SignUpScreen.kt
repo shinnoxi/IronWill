@@ -1,5 +1,6 @@
 package com.example.ironwill.ui.auth
 
+import android.util.Patterns
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -112,7 +113,7 @@ fun SignUpContent(
         if (trimmedEmail.isEmpty()) {
             emailError = emailRequiredText
             isValid = false
-        } else if (!trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
+        } else if (!Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches()) {
             emailError = invalidEmailText
             isValid = false
         } else {

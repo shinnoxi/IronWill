@@ -93,6 +93,40 @@ fun AppNavigation(
 
     val authState by authViewModel.authState.collectAsState()
 
+    if (isPasswordResetPending) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.Center
+        ) {
+            if (authState is AuthState.Authenticated) {
+                SetNewPasswordDialog(
+                    onDismiss = {
+                        authViewModel.signOut()
+                        onPasswordResetHandled()
+                    }
+                )
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium)
+                ) {
+                    LoadingState()
+                    TextButton(
+                        onClick = {
+                            authViewModel.signOut()
+                            onPasswordResetHandled()
+                        }
+                    ) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+            }
+        }
+        return
+    }
+
     if (authState is AuthState.Loading) {
         Box(
             modifier = Modifier
@@ -259,12 +293,6 @@ fun AppNavigation(
                 )
             }
         }
-    }
-
-    if (isPasswordResetPending) {
-        SetNewPasswordDialog(
-            onDismiss = onPasswordResetHandled
-        )
     }
 }
 

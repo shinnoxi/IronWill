@@ -15,6 +15,7 @@ import com.example.ironwill.domain.usecase.SignInWithGoogleUseCase
 import com.example.ironwill.domain.usecase.SignOutUseCase
 import com.example.ironwill.domain.usecase.SignUpWithEmailUseCase
 import com.example.ironwill.domain.usecase.VerifyEmailOtpUseCase
+import com.example.ironwill.ui.home.ActiveWorkoutManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -65,7 +66,7 @@ class AuthViewModel(
             val result = signUpWithEmailUseCase(email, password, fullName)
             result.fold(
                 onSuccess = { user ->
-                    if (authState.value is AuthState.Authenticated) {
+                    if (user.id.isNotBlank() || authState.value is AuthState.Authenticated) {
                         _uiState.value = AuthUiState.Success()
                     } else {
                         _verifyEmailUiState.value = VerifyEmailUiState()
@@ -80,11 +81,11 @@ class AuthViewModel(
     }
 
     fun resendVerificationEmail(email: String) {
-        if (_verifyEmailUiState.value.cooldownSeconds > 0 || _verifyEmailUiState.value.isLoading) return
+        if (_verifyEmailUiState.value.cooldownSeconds > 0 || _verifyEmailUiState.value.isBusy) return
 
         viewModelScope.launch {
             _verifyEmailUiState.value = _verifyEmailUiState.value.copy(
-                isLoading = true,
+                isResending = true,
                 errorMessage = null,
                 feedbackMessage = null
             )
@@ -93,7 +94,7 @@ class AuthViewModel(
             result.fold(
                 onSuccess = {
                     _verifyEmailUiState.value = _verifyEmailUiState.value.copy(
-                        isLoading = false,
+                        isResending = false,
                         feedbackMessage = "Verification email sent successfully!",
                         cooldownSeconds = 60
                     )
@@ -101,7 +102,7 @@ class AuthViewModel(
                 },
                 onFailure = { error ->
                     _verifyEmailUiState.value = _verifyEmailUiState.value.copy(
-                        isLoading = false,
+                        isResending = false,
                         errorMessage = error.message ?: "Failed to resend verification email."
                     )
                 }
@@ -141,21 +142,21 @@ class AuthViewModel(
     }
 
     fun verifyEmailOtp(email: String, code: String, onVerified: () -> Unit) {
-        if (_verifyEmailUiState.value.isLoading) return
+        if (_verifyEmailUiState.value.isBusy) return
         viewModelScope.launch {
             _verifyEmailUiState.value = _verifyEmailUiState.value.copy(
-                isLoading = true,
+                isVerifying = true,
                 errorMessage = null,
                 feedbackMessage = null
             )
             verifyEmailOtpUseCase(email, code).fold(
                 onSuccess = {
-                    _verifyEmailUiState.value = _verifyEmailUiState.value.copy(isLoading = false)
+                    _verifyEmailUiState.value = _verifyEmailUiState.value.copy(isVerifying = false)
                     onVerified()
                 },
                 onFailure = { error ->
                     _verifyEmailUiState.value = _verifyEmailUiState.value.copy(
-                        isLoading = false,
+                        isVerifying = false,
                         errorMessage = error.message ?: "Invalid or expired verification code."
                     )
                 }
@@ -171,6 +172,7 @@ class AuthViewModel(
     }
 
     fun signOut() {
+        ActiveWorkoutManager.clear()
         viewModelScope.launch {
             signOutUseCase()
         }

@@ -216,10 +216,13 @@ class AuthRepositoryImpl(
     }
 
     private fun mapAuthException(e: Exception): Exception {
-        val message = e.message?.lowercase() ?: ""
+        val raw = e.message.orEmpty()
+        val message = raw.lowercase()
         return when {
             message.contains("otp_expired") || message.contains("token_expired") || message.contains("expired") || message.contains("invalid token") ->
                 IllegalArgumentException("Verification code has expired or is invalid. Please request a new one.")
+            message.contains("no_authorization") || message.contains("valid bearer token") ->
+                IllegalStateException("Your reset link session is missing or expired. Please request a new link.")
             message.contains("invalid login credentials") || message.contains("email not confirmed") ->
                 IllegalArgumentException("Invalid email/password or email is not confirmed.")
             message.contains("user already registered") ->
@@ -229,10 +232,20 @@ class AuthRepositoryImpl(
             message.contains("security purposes") || message.contains("once every") ->
                 IllegalStateException("For security purposes, you can only request this once every 60 seconds.")
             message.contains("rate limit") ->
-                IllegalStateException(e.message ?: "Too many requests. Please wait a moment and try again.")
+                IllegalStateException("Too many requests. Please wait a moment and try again.")
             message.contains("network") || message.contains("connect") ->
                 IllegalStateException("Network error. Please check your connection.")
-            else -> Exception(e.message ?: "Authentication operation failed. Please try again.")
+            message.contains("error sending confirmation email") ->
+                IllegalStateException("Could not send verification email. Please check Supabase SMTP settings.")
+            else -> {
+                // Never expose raw HTTP URLs or request headers to users
+                val cleanMessage = raw
+                    .substringBefore("\nURL:")
+                    .substringBefore(" URL:")
+                    .trim()
+                    .takeIf { it.isNotBlank() && !it.contains("Headers:") && !it.contains("Http Method:") }
+                Exception(cleanMessage ?: "Authentication operation failed. Please try again.")
+            }
         }
     }
 
