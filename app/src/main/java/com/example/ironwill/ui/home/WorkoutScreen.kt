@@ -1,8 +1,9 @@
 package com.example.ironwill.ui.home
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
 import android.os.Build
-import android.os.Environment
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,32 +33,43 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
+import androidx.core.content.ContextCompat
 import com.example.ironwill.IronWillApplication
 import com.example.ironwill.R
 import com.example.ironwill.data.WorkoutNotificationManager
 import com.example.ironwill.data.worker.WorkoutSyncWorker
+import com.example.ironwill.domain.model.UserSettings
 import com.example.ironwill.domain.model.WorkoutSession
 import com.example.ironwill.domain.model.WorkoutSet
+import com.example.ironwill.domain.model.WorkoutVideo
+import com.example.ironwill.domain.repository.SettingsRepository
 import com.example.ironwill.domain.repository.WorkoutRepository
+import com.example.ironwill.domain.repository.WorkoutVideoRepository
 import com.example.ironwill.ui.components.AppCard
 import com.example.ironwill.ui.components.AppTextField
 import com.example.ironwill.ui.theme.Dimens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutScreen(
     onFinish: () -> Unit,
     onDiscard: () -> Unit,
-    workoutRepository: WorkoutRepository = (LocalContext.current.applicationContext as IronWillApplication).container.workoutRepository
+    workoutRepository: WorkoutRepository = (LocalContext.current.applicationContext as IronWillApplication).container.workoutRepository,
+    workoutVideoRepository: WorkoutVideoRepository = (LocalContext.current.applicationContext as IronWillApplication).container.workoutVideoRepository,
+    settingsRepository: SettingsRepository = (LocalContext.current.applicationContext as IronWillApplication).container.settingsRepository
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pendingPhotoUri by remember { mutableStateOf<android.net.Uri?>(null) }
-    val photoSavedMsg = stringResource(R.string.workout_photo_saved)
+    val userSettings by settingsRepository.observeSettings().collectAsState(initial = UserSettings())
+    var pendingVideoFilePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingVideoExerciseName by rememberSaveable { mutableStateOf<String?>(null) }
+    val videoSavedMsg = stringResource(R.string.workout_video_saved)
+    val videoErrorMsg = stringResource(R.string.workout_video_error)
+    val cameraPermissionRequiredMsg = stringResource(R.string.camera_permission_required)
     val noCompletedSetsMsg = stringResource(R.string.no_completed_sets_error)
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -69,11 +82,67 @@ fun WorkoutScreen(
         }
     }
 
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture()
+    val videoCaptureLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CaptureVideo()
     ) { success ->
-        if (success) {
-            Toast.makeText(context, photoSavedMsg, Toast.LENGTH_SHORT).show()
+        val capturedPath = pendingVideoFilePath
+        val capturedExercise = pendingVideoExerciseName
+        if (success && capturedPath != null && capturedExercise != null) {
+            val currentUserId = (context.applicationContext as? IronWillApplication)?.container?.authRepository?.currentUser?.id
+            scope.launch {
+                val savedUri = WorkoutMediaHelper.saveVideoToGallery(context, File(capturedPath))
+                if (savedUri != null) {
+                    workoutVideoRepository.insertVideo(
+                        WorkoutVideo(
+                            id = UUID.randomUUID().toString(),
+                            exerciseName = capturedExercise,
+                            videoUri = savedUri.toString(),
+                            createdAt = System.currentTimeMillis(),
+                            ownerUserId = currentUserId
+                        )
+                    )
+                    Toast.makeText(context, videoSavedMsg, Toast.LENGTH_SHORT).show()
+                } else {
+                    WorkoutMediaHelper.cleanupCancelledFile(capturedPath)
+                    Toast.makeText(context, videoErrorMsg, Toast.LENGTH_SHORT).show()
+                }
+            }
+        } else {
+            WorkoutMediaHelper.cleanupCancelledFile(capturedPath)
+        }
+        pendingVideoFilePath = null
+        pendingVideoExerciseName = null
+    }
+
+    fun launchVideoCaptureFor(exerciseName: String) {
+        val pending = WorkoutMediaHelper.createPendingVideoFile(context, exerciseName)
+        if (pending == null) {
+            Toast.makeText(context, videoErrorMsg, Toast.LENGTH_SHORT).show()
+            return
+        }
+        pendingVideoFilePath = pending.file.absolutePath
+        pendingVideoExerciseName = exerciseName
+        try {
+            videoCaptureLauncher.launch(pending.fileProviderUri)
+        } catch (_: ActivityNotFoundException) {
+            WorkoutMediaHelper.cleanupCancelledFile(pending.file.absolutePath)
+            pendingVideoFilePath = null
+            pendingVideoExerciseName = null
+            Toast.makeText(context, videoErrorMsg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val targetExercise = pendingVideoExerciseName
+        if (granted && targetExercise != null) {
+            launchVideoCaptureFor(targetExercise)
+        } else {
+            pendingVideoExerciseName = null
+            if (!granted) {
+                Toast.makeText(context, cameraPermissionRequiredMsg, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -105,8 +174,12 @@ fun WorkoutScreen(
         String.format("%02d:%02d", rMin, rSec)
     } else null
 
-    LaunchedEffect(elapsedSeconds, restActive, restRemaining) {
-        WorkoutNotificationManager.showWorkoutNotification(context, title, timeFormatted, restInfo)
+    LaunchedEffect(elapsedSeconds, restActive, restRemaining, userSettings.isNotificationsEnabled) {
+        if (userSettings.isNotificationsEnabled) {
+            WorkoutNotificationManager.showWorkoutNotification(context, title, timeFormatted, restInfo)
+        } else {
+            WorkoutNotificationManager.cancelNotification(context)
+        }
     }
 
     DisposableEffect(Unit) {
@@ -375,11 +448,19 @@ fun WorkoutScreen(
                 items(exercises, key = { it.id }) { exercise ->
                     ExerciseCard(
                         exercise = exercise,
-                        onTakePicture = {
-                            val photoFile = File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "IronWill_${exercise.name.replace(" ", "_")}_${System.currentTimeMillis()}.jpg")
-                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", photoFile)
-                            pendingPhotoUri = uri
-                            cameraLauncher.launch(uri)
+                        weightUnitLabel = userSettings.weightUnit.name.lowercase(),
+                        defaultRestSeconds = userSettings.defaultRestTimerSeconds,
+                        onRecordVideo = {
+                            val hasCameraPermission = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.CAMERA
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasCameraPermission) {
+                                launchVideoCaptureFor(exercise.name)
+                            } else {
+                                pendingVideoExerciseName = exercise.name
+                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            }
                         }
                     )
                 }
@@ -452,7 +533,9 @@ fun WorkoutScreen(
 @Composable
 private fun ExerciseCard(
     exercise: ActiveExerciseModel,
-    onTakePicture: () -> Unit
+    weightUnitLabel: String,
+    defaultRestSeconds: Int,
+    onRecordVideo: () -> Unit
 ) {
     AppCard {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium)) {
@@ -473,12 +556,12 @@ private fun ExerciseCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = onTakePicture,
+                        onClick = onRecordVideo,
                         modifier = Modifier.size(Dimens.buttonHeightSmall)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.CameraAlt,
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.record_video_desc),
                             tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(Dimens.iconSizeSmall)
                         )
@@ -505,13 +588,17 @@ private fun ExerciseCard(
             ) {
                 Text(stringResource(R.string.set), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, modifier = Modifier.width(36.dp), textAlign = TextAlign.Center)
                 Text(stringResource(R.string.previous), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
-                Text(stringResource(R.string.kg), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                Text(weightUnitLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
                 Text(stringResource(R.string.reps), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
                 Spacer(modifier = Modifier.width(40.dp))
             }
 
             exercise.sets.forEach { set ->
-                SetRow(exerciseId = exercise.id, set = set)
+                SetRow(
+                    exerciseId = exercise.id,
+                    set = set,
+                    defaultRestSeconds = defaultRestSeconds
+                )
             }
 
             Button(
@@ -534,7 +621,7 @@ private fun ExerciseCard(
 }
 
 @Composable
-private fun SetRow(exerciseId: Long, set: ActiveSet) {
+private fun SetRow(exerciseId: Long, set: ActiveSet, defaultRestSeconds: Int) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
@@ -605,7 +692,7 @@ private fun SetRow(exerciseId: Long, set: ActiveSet) {
                 val newDone = !set.isDone
                 ActiveWorkoutManager.updateSet(exerciseId, set.id, set.weightKg, set.reps, newDone)
                 if (newDone) {
-                    ActiveWorkoutManager.startRestTimer(90)
+                    ActiveWorkoutManager.startRestTimer(defaultRestSeconds)
                 }
             },
             modifier = Modifier

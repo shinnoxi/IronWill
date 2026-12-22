@@ -11,6 +11,9 @@ interface AuthRepository {
     suspend fun signInWithEmail(email: String, password: String): Result<User>
     suspend fun signUpWithEmail(email: String, password: String, fullName: String? = null): Result<User>
     suspend fun resendVerificationEmail(email: String): Result<Unit>
+    suspend fun verifyEmailOtp(email: String, code: String): Result<Unit>
+    suspend fun resetPassword(email: String): Result<Unit>
+    suspend fun updatePassword(newPassword: String): Result<Unit>
     suspend fun signInWithGoogle(context: Context): Result<User>
     suspend fun signOut(): Result<Unit>
 }

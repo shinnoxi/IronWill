@@ -43,10 +43,7 @@ class ExerciseRepositoryImpl(
     override suspend fun insertCustomExercise(exercise: Exercise) {
         val (entity, muscles) = exercise.toEntity()
         database.withTransaction {
-            dao.insertExercise(entity)
-            if (muscles.isNotEmpty()) {
-                dao.insertMuscles(muscles)
-            }
+            dao.insertCustomExercise(entity, muscles)
         }
     }
 }

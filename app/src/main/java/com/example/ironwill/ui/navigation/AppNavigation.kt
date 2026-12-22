@@ -1,11 +1,19 @@
 package com.example.ironwill.ui.navigation
 
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -13,13 +21,20 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -35,10 +50,14 @@ import com.example.ironwill.ui.auth.AuthViewModel
 import com.example.ironwill.ui.auth.LoginScreen
 import com.example.ironwill.ui.auth.SignUpScreen
 import com.example.ironwill.ui.auth.VerifyEmailScreen
+import com.example.ironwill.ui.auth.components.AuthPasswordField
+import com.example.ironwill.ui.components.LoadingState
 import com.example.ironwill.ui.home.HomeScreen
 import com.example.ironwill.ui.home.WorkoutScreen
 import com.example.ironwill.ui.library.LibraryScreen
 import com.example.ironwill.ui.stats.StatsScreen
+import com.example.ironwill.ui.theme.Dimens
+import kotlinx.coroutines.launch
 
 object Routes {
     const val LOGIN = "login"
@@ -59,6 +78,8 @@ private data class BottomNavItem(
 
 @Composable
 fun AppNavigation(
+    isPasswordResetPending: Boolean = false,
+    onPasswordResetHandled: () -> Unit = {},
     authViewModel: AuthViewModel = viewModel(
         factory = AuthViewModel.provideFactory(
             (LocalContext.current.applicationContext as IronWillApplication).container.authRepository
@@ -70,6 +91,18 @@ fun AppNavigation(
     val currentRoute = navBackStackEntry?.destination?.route
 
     val authState by authViewModel.authState.collectAsState()
+
+    if (authState is AuthState.Loading) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.Center
+        ) {
+            LoadingState()
+        }
+        return
+    }
 
     val bottomNavItems = listOf(
         BottomNavItem(Routes.HOME, R.string.nav_home, Icons.Default.Home),
@@ -226,4 +259,95 @@ fun AppNavigation(
             }
         }
     }
+
+    if (isPasswordResetPending) {
+        SetNewPasswordDialog(
+            onDismiss = onPasswordResetHandled
+        )
+    }
+}
+
+@Composable
+private fun SetNewPasswordDialog(
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val authRepository = (context.applicationContext as IronWillApplication).container.authRepository
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    val passwordLengthText = stringResource(R.string.password_length_error)
+    val passwordsMismatchText = stringResource(R.string.passwords_do_not_match)
+    val successText = stringResource(R.string.password_updated_success)
+
+    AlertDialog(
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        title = {
+            Text(
+                text = stringResource(R.string.new_password_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium)) {
+                AuthPasswordField(
+                    value = newPassword,
+                    onValueChange = {
+                        newPassword = it
+                        errorText = null
+                    },
+                    placeholder = stringResource(R.string.new_password_placeholder),
+                    isError = errorText != null
+                )
+                AuthPasswordField(
+                    value = confirmPassword,
+                    onValueChange = {
+                        confirmPassword = it
+                        errorText = null
+                    },
+                    placeholder = stringResource(R.string.confirm_password_placeholder),
+                    isError = errorText != null,
+                    errorMessage = errorText
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isSaving,
+                onClick = {
+                    when {
+                        newPassword.length < 6 -> errorText = passwordLengthText
+                        newPassword != confirmPassword -> errorText = passwordsMismatchText
+                        else -> {
+                            isSaving = true
+                            scope.launch {
+                                authRepository.updatePassword(newPassword).fold(
+                                    onSuccess = {
+                                        Toast.makeText(context, successText, Toast.LENGTH_LONG).show()
+                                        onDismiss()
+                                    },
+                                    onFailure = { err ->
+                                        isSaving = false
+                                        errorText = err.message ?: "Failed to update password"
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            ) {
+                Text(stringResource(R.string.update_password))
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !isSaving, onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
 }

@@ -86,14 +86,18 @@ fun SignUpContent(
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
 
     var emailError by remember { mutableStateOf<String?>(null) }
     var passwordError by remember { mutableStateOf<String?>(null) }
+    var confirmPasswordError by remember { mutableStateOf<String?>(null) }
 
     val emailRequiredText = stringResource(R.string.email_required)
     val invalidEmailText = stringResource(R.string.invalid_email)
     val passwordRequiredText = stringResource(R.string.password_required)
     val passwordLengthText = stringResource(R.string.password_length_error)
+    val confirmPasswordRequiredText = stringResource(R.string.confirm_password_required)
+    val passwordsDoNotMatchText = stringResource(R.string.passwords_do_not_match)
 
     val isLoading = uiState is AuthUiState.Loading
 
@@ -119,6 +123,16 @@ fun SignUpContent(
             isValid = false
         } else {
             passwordError = null
+        }
+
+        if (confirmPassword.isEmpty()) {
+            confirmPasswordError = confirmPasswordRequiredText
+            isValid = false
+        } else if (confirmPassword != password) {
+            confirmPasswordError = passwordsDoNotMatchText
+            isValid = false
+        } else {
+            confirmPasswordError = null
         }
 
         if (isValid) {
@@ -264,11 +278,27 @@ fun SignUpContent(
             onValueChange = {
                 password = it
                 if (passwordError != null) passwordError = null
+                if (confirmPasswordError != null && confirmPassword == it) confirmPasswordError = null
                 if (uiState is AuthUiState.Error) onClearError()
             },
             placeholder = stringResource(R.string.password_placeholder),
             isError = passwordError != null,
             errorMessage = passwordError
+        )
+
+        Spacer(modifier = Modifier.height(Dimens.spacingMedium))
+
+        // Confirm password input
+        AuthPasswordField(
+            value = confirmPassword,
+            onValueChange = {
+                confirmPassword = it
+                if (confirmPasswordError != null) confirmPasswordError = null
+                if (uiState is AuthUiState.Error) onClearError()
+            },
+            placeholder = stringResource(R.string.confirm_password_placeholder),
+            isError = confirmPasswordError != null,
+            errorMessage = confirmPasswordError
         )
 
         Spacer(modifier = Modifier.height(Dimens.spacingSmall))

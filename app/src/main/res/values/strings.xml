@@ -34,6 +34,17 @@
     <string name="invalid_email">Please enter a valid email address</string>
     <string name="password_required">Password is required</string>
     <string name="password_length_error">Password must be at least 6 characters</string>
+    <string name="confirm_password_placeholder">Confirm password</string>
+    <string name="confirm_password_required">Please confirm your password</string>
+    <string name="passwords_do_not_match">Passwords do not match</string>
+    <string name="reset_password_title">Reset Password</string>
+    <string name="reset_password_subtitle">Enter your email address and we\'ll send you a link to reset your password.</string>
+    <string name="send_reset_link">Send Reset Link</string>
+    <string name="reset_password_sent">Password reset link sent! Check your email.</string>
+    <string name="new_password_title">Set New Password</string>
+    <string name="new_password_placeholder">New password</string>
+    <string name="update_password">Update Password</string>
+    <string name="password_updated_success">Password updated successfully!</string>
 
     <!-- Verify Email Screen -->
     <string name="verify_email_title">Verify your email</string>
@@ -43,6 +54,10 @@
     <string name="continue_to_login">Continue to Login</string>
     <string name="change_email">Use a different email</string>
     <string name="verification_email_sent">Verification email sent successfully!</string>
+    <string name="otp_code_placeholder">Enter verification code</string>
+    <string name="otp_code_required">Please enter the verification code</string>
+    <string name="verify_code">Verify Code</string>
+    <string name="email_verified_success">Email verified! Please log in.</string>
 
     <!-- Home Screen -->
     <string name="home_title">Home</string>
@@ -92,6 +107,10 @@
     <string name="reps">Reps</string>
     <string name="add_set">Add Set</string>
     <string name="workout_photo_saved">Workout photo saved successfully!</string>
+    <string name="workout_video_saved">Workout video saved to gallery!</string>
+    <string name="workout_video_error">Unable to start video recording.</string>
+    <string name="camera_permission_required">Camera permission is required to record workout videos.</string>
+    <string name="record_video_desc">Record workout video</string>
 
     <!-- Library Screen -->
     <string name="exercise_library_title">Exercise Library</string>
@@ -99,6 +118,20 @@
     <string name="no_exercises_title">No exercises found</string>
     <string name="no_exercises_subtitle">Try adjusting your search or filter to find what you\'re looking for.</string>
     <string name="add_exercise_desc">Add Exercise</string>
+    <string name="create_custom_exercise_title">Create Custom Exercise</string>
+    <string name="exercise_name_label">Exercise Name</string>
+    <string name="exercise_name_placeholder">e.g. Incline Cable Fly</string>
+    <string name="exercise_name_required">Exercise name is required</string>
+    <string name="primary_muscle_label">Primary Muscle</string>
+    <string name="equipment_label">Equipment</string>
+    <string name="equipment_placeholder">e.g. Barbell, Dumbbell, Bodyweight</string>
+    <string name="notes_instructions_label">Notes / Instructions (Optional)</string>
+    <string name="notes_instructions_placeholder">Add form cues or setup notes…</string>
+    <string name="save_exercise">Save Exercise</string>
+    <string name="secondary_muscles_label">Secondary Muscles</string>
+    <string name="level_label">Level</string>
+    <string name="instructions_label">Instructions</string>
+    <string name="no_instructions_available">No instructions added for this exercise yet.</string>
 
     <!-- Stats Screen -->
     <string name="stats_title">Stats</string>
@@ -123,5 +156,7 @@
     <string name="recorded_videos_title">Recorded Workout Videos</string>
     <string name="no_videos_title">No recorded videos yet</string>
     <string name="no_videos_subtitle">Capture workout photos or videos during active sessions to review your form here.</string>
+    <string name="video_file_missing">Video file is missing or was deleted.</string>
+    <string name="no_video_player_found">No video player app found to open this video.</string>
     <string name="sign_out">Sign Out</string>
 </resources>

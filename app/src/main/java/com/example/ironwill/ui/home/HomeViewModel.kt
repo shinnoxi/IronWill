@@ -9,11 +9,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.ironwill.data.WorkoutDateUtils
+import com.example.ironwill.domain.model.AuthState
 import com.example.ironwill.domain.model.WorkoutSession
+import com.example.ironwill.domain.repository.AuthRepository
 import com.example.ironwill.domain.repository.WorkoutRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class ExerciseEntry(
     val id: Long = System.currentTimeMillis(),
@@ -33,10 +36,16 @@ data class SavedRoutine(
 )
 
 class HomeViewModel(
-    private val workoutRepository: WorkoutRepository
+    private val workoutRepository: WorkoutRepository,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     var userName by mutableStateOf("Athlete")
+        private set
+
+    var userAvatarUrl by mutableStateOf<String?>(null)
+        private set
+
     var weekOfBlock by mutableIntStateOf(1)
     var weeklyWorkoutGoal by mutableIntStateOf(5)
 
@@ -93,6 +102,27 @@ class HomeViewModel(
         )
     )
 
+    init {
+        observeUser()
+    }
+
+    private fun observeUser() {
+        viewModelScope.launch {
+            authRepository.authState.collect { authState ->
+                when (authState) {
+                    is AuthState.Authenticated -> {
+                        userName = authState.user.displayName
+                        userAvatarUrl = authState.user.avatarUrl
+                    }
+                    else -> {
+                        userName = "Athlete"
+                        userAvatarUrl = null
+                    }
+                }
+            }
+        }
+    }
+
     fun startEmptyWorkout(onStart: () -> Unit) {
         ActiveWorkoutManager.startWorkout("Custom Workout")
         onStart()
@@ -110,11 +140,14 @@ class HomeViewModel(
     }
 
     companion object {
-        fun provideFactory(repository: WorkoutRepository): ViewModelProvider.Factory =
+        fun provideFactory(
+            workoutRepository: WorkoutRepository,
+            authRepository: AuthRepository
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return HomeViewModel(repository) as T
+                    return HomeViewModel(workoutRepository, authRepository) as T
                 }
             }
     }

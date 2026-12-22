@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.example.ironwill.IronWillApplication
 import com.example.ironwill.R
 import com.example.ironwill.data.WorkoutDateUtils
@@ -45,7 +47,8 @@ fun HomeScreen(
     onStartWorkout: () -> Unit = {},
     viewModel: HomeViewModel = viewModel(
         factory = HomeViewModel.provideFactory(
-            (LocalContext.current.applicationContext as IronWillApplication).container.workoutRepository
+            (LocalContext.current.applicationContext as IronWillApplication).container.workoutRepository,
+            (LocalContext.current.applicationContext as IronWillApplication).container.authRepository
         )
     )
 ) {
@@ -125,7 +128,7 @@ fun HomeScreen(
                 }
             }
 
-            // 1. Top Bar (Home + Profile Icon)
+            // 1. Top Bar (Home + Profile Icon/Avatar)
             item {
                 ScreenHeader(
                     title = stringResource(R.string.home_title),
@@ -138,12 +141,22 @@ fun HomeScreen(
                                 .clickable { onProfileClick() },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(Dimens.iconSizeMedium)
-                            )
+                            val avatarUrl = viewModel.userAvatarUrl
+                            if (!avatarUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = avatarUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.Person,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(Dimens.iconSizeMedium)
+                                )
+                            }
                         }
                     }
                 )
